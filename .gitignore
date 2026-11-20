@@ -1,0 +1,25 @@
+## .NET / Rider / Visual Studio
+[Bb]in/
+[Oo]bj/
+.vs/
+.idea/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.DotSettings.user
+TestResults/
+BenchmarkDotNet.Artifacts/
+*.nupkg
+*.snupkg
+
+## Rider / JetBrains logs & local caches
+*.idea/**/workspace.xml
+*.idea/**/usage.statistics.xml
+*.idea/**/shelf/
+.rider/
+
+## OS
+.DS_Store
+Thumbs.db
+*~

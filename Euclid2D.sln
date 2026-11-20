@@ -1,0 +1,61 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{D7659766-74ED-4C88-B7A3-D40B94314619}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Euclid2D.Core", "src\Euclid2D.Core\Euclid2D.Core.csproj", "{66D98CEF-8E00-4998-936A-9E48FE796060}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Euclid2D.SkiaSharp", "src\Euclid2D.SkiaSharp\Euclid2D.SkiaSharp.csproj", "{107E1976-E5C9-4F0D-BF0A-D6E645B5AA38}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{50269E76-9F2C-4206-94A7-A360B62AF2D8}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Euclid2D.Core.Tests", "tests\Euclid2D.Core.Tests\Euclid2D.Core.Tests.csproj", "{DB852DFB-1176-4812-BF65-CD54A8AB5D1F}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "benchmarks", "benchmarks", "{F98BA495-750F-458A-8983-EE38D67A157C}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Euclid2D.Benchmarks", "benchmarks\Euclid2D.Benchmarks\Euclid2D.Benchmarks.csproj", "{5DB8CC34-71DC-4199-9CC4-7737DAD90806}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "samples", "samples", "{4B682A9C-3B49-4240-A4F3-C2E05C4CEA01}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Euclid2D.Samples.Desktop", "samples\Euclid2D.Samples.Desktop\Euclid2D.Samples.Desktop.csproj", "{B065F92D-ED79-47AB-82C4-99567325E118}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{66D98CEF-8E00-4998-936A-9E48FE796060}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{66D98CEF-8E00-4998-936A-9E48FE796060}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{66D98CEF-8E00-4998-936A-9E48FE796060}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{66D98CEF-8E00-4998-936A-9E48FE796060}.Release|Any CPU.Build.0 = Release|Any CPU
+		{107E1976-E5C9-4F0D-BF0A-D6E645B5AA38}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{107E1976-E5C9-4F0D-BF0A-D6E645B5AA38}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{107E1976-E5C9-4F0D-BF0A-D6E645B5AA38}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{107E1976-E5C9-4F0D-BF0A-D6E645B5AA38}.Release|Any CPU.Build.0 = Release|Any CPU
+		{DB852DFB-1176-4812-BF65-CD54A8AB5D1F}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{DB852DFB-1176-4812-BF65-CD54A8AB5D1F}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{DB852DFB-1176-4812-BF65-CD54A8AB5D1F}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{DB852DFB-1176-4812-BF65-CD54A8AB5D1F}.Release|Any CPU.Build.0 = Release|Any CPU
+		{5DB8CC34-71DC-4199-9CC4-7737DAD90806}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{5DB8CC34-71DC-4199-9CC4-7737DAD90806}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{5DB8CC34-71DC-4199-9CC4-7737DAD90806}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{5DB8CC34-71DC-4199-9CC4-7737DAD90806}.Release|Any CPU.Build.0 = Release|Any CPU
+		{B065F92D-ED79-47AB-82C4-99567325E118}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{B065F92D-ED79-47AB-82C4-99567325E118}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{B065F92D-ED79-47AB-82C4-99567325E118}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{B065F92D-ED79-47AB-82C4-99567325E118}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{66D98CEF-8E00-4998-936A-9E48FE796060} = {D7659766-74ED-4C88-B7A3-D40B94314619}
+		{107E1976-E5C9-4F0D-BF0A-D6E645B5AA38} = {D7659766-74ED-4C88-B7A3-D40B94314619}
+		{DB852DFB-1176-4812-BF65-CD54A8AB5D1F} = {50269E76-9F2C-4206-94A7-A360B62AF2D8}
+		{5DB8CC34-71DC-4199-9CC4-7737DAD90806} = {F98BA495-750F-458A-8983-EE38D67A157C}
+		{B065F92D-ED79-47AB-82C4-99567325E118} = {4B682A9C-3B49-4240-A4F3-C2E05C4CEA01}
+	EndGlobalSection
+EndGlobal
