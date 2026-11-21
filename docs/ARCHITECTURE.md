@@ -29,3 +29,14 @@ Euclid2D follows a **layered, zero-allocation, data-oriented value-type architec
 - **`readonly struct` over `class` or `record struct`**: Guarantees stack/inline storage, immutability, and C# 9.0 compatibility (`record struct` requires C# 10+).
 - **Span-based APIs (`Span<T>` / `ReadOnlySpan<T>`)**: Avoids per-frame `List<T>` or `T[]` allocations during polygon queries, tessellation, and collision contact collection.
 - **Separate Companion Assembly for SkiaSharp**: Prevents forcing SkiaSharp onto simulation-only or Unity projects that do not need it.
+
+## 5. Type Design Rules
+
+### 5.1 Construction & Validation
+Euclid2D uses a **hybrid validation policy**:
+- **Public constructors validate and throw.** Non-finite values (`NaN`, `Infinity`) throw `ArgumentException`; violated invariants (negative radius, `Min > Max`) throw `ArgumentOutOfRangeException`. Bugs surface at the line that caused them.
+- **No silent normalization.** A constructor never "fixes" its input; a negative radius caused by a sign error is reported, not hidden.
+- **Normalization is opt-in through named factories.** For example, `Rectangle2D.FromCorners(a, b)` accepts any two corners (such as a rectangle dragged up and to the left) and orders them into `Min`/`Max`.
+- **`IsValid` for non-throwing checks.** Callers that receive values from untrusted sources can test before constructing or using a value.
+- **Internal unchecked paths.** Code inside Core that already guarantees valid results (intersection outputs, transformed shapes) constructs types through internal constructors that skip validation, keeping hot paths free of redundant checks.
+- **Cost:** a validation check is a single comparison, and an exception allocates only when thrown, so the policy is compatible with zero-allocation hot paths.

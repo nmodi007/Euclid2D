@@ -139,7 +139,10 @@ To support rendering pipelines without allocating intermediate arrays, provide `
 * Strictly avoid C# 10+ features (`file-scoped namespaces`, `global using`, `record struct`, `required` members) to ensure 100% clean compilation under C# 9.0.
 
 #### 6.2 Defensive Validation & Determinism
-* **Input Validation:** Constructors for shapes with invariants (e.g., negative radius in `Circle2D` or `Min > Max` in `Rectangle2D`) must either normalize deterministically or throw `ArgumentOutOfRangeException` with clear diagnostics.
+* **Input Validation (hybrid policy):**
+    * Public constructors MUST throw on invalid input: `ArgumentException` for non-finite values (`NaN`, `Infinity`) and `ArgumentOutOfRangeException` for violated invariants (e.g., negative radius in `Circle2D`, `Min > Max` in `Rectangle2D`), with clear diagnostics.
+    * Constructors MUST NOT silently normalize. Normalization is offered only through explicitly named factory methods (e.g., `Rectangle2D.FromCorners(a, b)`, which orders any two corners into `Min`/`Max`).
+    * Internal code that already guarantees valid values (e.g., intersection results, transformed shapes) MAY construct types through internal unchecked paths to keep hot paths free of redundant checks.
 * **NaN / Infinity Guards:** Provide `IsValid` / `IsFinite` properties on all primitives to catch simulation instabilities early.
 * **XML Documentation:** 100% of public types, methods, properties, and parameters MUST have comprehensive XML doc comments (`/// <summary>`, `<param>`, `<returns>`) explaining coordinate conventions (e.g., right-handed vs. left-handed angle rotation, CCW winding order).
 
