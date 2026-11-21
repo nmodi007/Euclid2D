@@ -91,7 +91,7 @@ All closed shapes MUST implement a common contract (via generic constraints or `
     * Defined by `Center` (`Point2D`) and `Radius` (`float`).
     * Operations: `Diameter`, `Circumference`, `Area`, `Contains(in Point2D)`, `Overlaps(in Circle2D)`, `PointAtAngle(float radians)`.
 * **`Ellipse2D` (`readonly struct`):**
-    * Defined by `Center` (`Point2D`), `RadiusX` (`float`), `RadiusY` (`float`), and `Rotation` (`float`).
+    * Defined by `Center` (`Point2D`), `RadiusX` (`float`), `RadiusY` (`float`), and unit axis `AxisX` (`Vector2D`); `AxisY` and `Rotation` (radians) are computed. Built from an angle with `FromAngle(center, radiusX, radiusY, radians)`. See `ARCHITECTURE.md` §5.6.
     * Operations: `Area`, `ApproximatePerimeter` (Ramanujan approximation), `Contains(in Point2D)`, `PointAtAngle(float radians)`.
 * **`Triangle2D` (`readonly struct`):**
     * Defined by vertices `A`, `B`, `C` (`Point2D`).

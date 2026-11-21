@@ -87,9 +87,19 @@ Operations are placed by **how many shapes they involve**.
   - `ToImplicit()`: returns the `(a, b, c)` coefficients with `(a, b)` equal to `Normal`
 - **Equality:** `==` and `ApproximatelyEquals` compare the stored fields, as for all types (§5.2). `IsCoincident(other)` tests whether two lines are the same geometric line regardless of origin, with an option to ignore direction.
 
-### 5.6 Oriented Rectangle Rotation (`OrientedRectangle2D`)
+### 5.6 Rotated Shapes (`OrientedRectangle2D`, `Ellipse2D`)
+All rotated shapes store their orientation as a unit axis vector rather than an angle.
+
+#### `OrientedRectangle2D`
 - **Stored fields:** `Center` (`Point2D`), `HalfExtents` (`Vector2D`), and `AxisX` (unit `Vector2D`, equal to (cos θ, sin θ) for rotation θ). `AxisY` is the left perpendicular of `AxisX` and is computed, not stored.
 - **Why an axis instead of an angle:** containment, corner, and Separating Axis Theorem queries use the axes directly as dot products, with no trigonometry per query. Trigonometry happens once, when the rectangle is built. Axes also avoid angle-wrap ambiguity (0 vs 2π).
 - **Factories:** `FromAngle(center, halfExtents, radians)` is the everyday way to build one; the angle is measured counter-clockwise from +x.
 - **Computed members:** `AxisY`, and `Rotation`, which returns the angle in radians via `atan2` in the range (−π, π].
 - **Validation:** consistent with §5.1 and `Line2D` (§5.5), the public constructor requires a finite, unit-length `AxisX` (length within the default tolerance of 1) and non-negative `HalfExtents`, and throws otherwise.
+
+#### `Ellipse2D`
+- **Stored fields:** `Center` (`Point2D`), `RadiusX` and `RadiusY` (`float`, along the ellipse's local x and y axes), and `AxisX` (unit `Vector2D`). `AxisY` is the left perpendicular of `AxisX` and is computed, not stored.
+- **Why:** point containment and other queries transform the point into the ellipse's local frame with dot products instead of trigonometry, matching `OrientedRectangle2D`.
+- **Factories:** `FromAngle(center, radiusX, radiusY, radians)`, with the angle measured counter-clockwise from +x.
+- **Computed members:** `AxisY`, and `Rotation` in radians, in the range (−π, π].
+- **Validation:** the public constructor requires a finite, unit-length `AxisX` and non-negative radii, and throws otherwise.

@@ -57,7 +57,7 @@ These conventions follow directly from y-up and counter-clockwise-positive:
 
 - **Axis-aligned rectangle:** the minimum corner (smallest x and y) is the **bottom-left** corner; the maximum corner is the **top-right**. Its vertices in canonical order are bottom-left → bottom-right → top-right → top-left.
 - **Circle:** defined by center and radius. Parametric points run counter-clockwise as the parameter increases: (cx + r·cos θ, cy + r·sin θ).
-- **Ellipse:** defined by center, radii, and a rotation angle measured counter-clockwise from +x. Parametric points run counter-clockwise as the parameter increases.
+- **Ellipse:** defined by center, radii, and orientation. Orientation is stored as a unit x-axis (cos θ, sin θ), where the rotation angle θ is measured counter-clockwise from +x. Parametric points run counter-clockwise as the parameter increases.
 - **Arcs:** a positive sweep angle runs counter-clockwise; a negative sweep runs clockwise.
 
 ## 7. Adapter responsibilities
