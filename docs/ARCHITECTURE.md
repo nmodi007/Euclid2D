@@ -110,3 +110,40 @@ All rotated shapes store their orientation as a unit axis vector rather than an 
 - **Factories:** `FromAngle(center, radiusX, radiusY, radians)`, with the angle measured counter-clockwise from +x.
 - **Computed members:** `AxisY`, and `Rotation` in radians, in the range (−π, π].
 - **Validation:** the public constructor requires a finite, unit-length `AxisX` and non-negative radii, and throws otherwise.
+
+### 5.7 Implementation Conventions
+These conventions were established while implementing `Point2D` and `Vector2D`. New types follow them; those two files are the reference examples.
+
+#### Namespaces and files
+- All public types live in the single namespace `Euclid2D.Core`, so consumers need only one `using`. Folders (`Math/`, `Primitives/`, `Shapes/`, ...) organize files only and do not create namespaces.
+- One public type per file, named after the type.
+
+#### Validation details (extends §5.1)
+- **Constructors** validate every argument (`Math2D.ValidateFinite`, invariant checks) and throw.
+- **Unchecked construction:** each type has an `internal static CreateUnchecked(...)` factory backed by a private constructor, used for results Core already knows are valid.
+- **Arithmetic operators are not validated**, matching ordinary `float` arithmetic. Overflow or division by zero produces a value whose `IsValid` is `false` instead of throwing.
+- **Named methods validate their arguments.** Non-finite scalars (such as an interpolation `t` or a rotation angle) throw `ArgumentException`; tolerances that are negative or NaN throw `ArgumentOutOfRangeException` (`Math2D.ValidateTolerance`).
+- **Operations that need a direction** reject nearly zero vectors (length below the default tolerance):
+  - `Vector2D.Normalize()` throws `InvalidOperationException`; `Vector2D.NormalizeSafe()` returns `Vector2D.Zero` instead.
+  - Methods taking a direction argument (such as `ProjectOnto`) throw `ArgumentException`.
+- **Methods requiring a unit vector** (such as `Reflect`'s normal) check `IsNormalized` and throw `ArgumentException` if it is false.
+- **Throw helpers** are separate `[MethodImpl(MethodImplOptions.NoInlining)]` methods so the hot path stays small enough to inline.
+
+#### Common members
+- Every primitive and shape provides `IsValid` (all components finite), exact `Equals`/`==`/`GetHashCode`, `ApproximatelyEquals` (default and custom tolerance), and `ToString`.
+- Small value types provide `Deconstruct`.
+- `GetHashCode` passes each `float` through `Math2D.NormalizeForHash`, so -0/+0 and all NaNs hash consistently on every runtime, including Unity's.
+- `Lerp` methods do not clamp `t`; values outside [0, 1] extrapolate.
+- Symmetric binary operations (`Vector2D.Dot`, `Vector2D.Cross`) are static; operations on one value are instance members.
+
+#### Formatting
+- `ToString` uses the invariant culture.
+- Points format as `(x, y)`; vectors format as `<x, y>`, so the two are easy to tell apart in the debugger.
+
+#### Constants
+- `Vector2D` provides `Zero`, `UnitX`, and `UnitY`, and deliberately **no `One`**: (1, 1) has length √2 and the name invites mistaking it for a unit vector.
+- Constants are exposed as static properties returning new values, not `static readonly` fields.
+
+#### Tests
+- Each type has a test class in `tests/Euclid2D.Core.Tests` mirroring the source folder (for example, `Primitives/Point2DTests.cs`).
+- Tests cover construction and validation, degenerate cases, exact vs. approximate equality, hashing (including -0), invariant-culture formatting, and a zero-allocation check using `GC.GetAllocatedBytesForCurrentThread()` after a warm-up call.
