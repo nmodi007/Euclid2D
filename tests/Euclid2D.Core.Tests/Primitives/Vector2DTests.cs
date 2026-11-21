@@ -95,6 +95,18 @@ namespace Euclid2D.Core.Tests
         }
 
         [Fact]
+        public void Angle_NegativeZeroComponents_StayInRange()
+        {
+            // Negating UnitX gives (-1, -0); Atan2(-0, -1) alone would return -π.
+            Assert.Equal(Pi, (-Vector2D.UnitX).Angle);
+            Assert.Equal(Pi, new Vector2D(-1f, -0f).Angle);
+
+            // The zero vector's angle is 0 whatever the signs of its zeros.
+            Assert.Equal(0f, (-Vector2D.Zero).Angle);
+            Assert.Equal(0f, new Vector2D(-0f, 0f).Angle);
+        }
+
+        [Fact]
         public void IsNormalized_DetectsUnitLength()
         {
             Assert.True(Vector2D.UnitX.IsNormalized);
@@ -267,6 +279,16 @@ namespace Euclid2D.Core.Tests
         {
             Assert.Equal(0f, Vector2D.Zero.AngleTo(Vector2D.UnitX));
             Assert.Equal(0f, Vector2D.UnitX.SignedAngleTo(Vector2D.Zero));
+            Assert.Equal(0f, (-Vector2D.Zero).AngleTo(-Vector2D.Zero));
+            Assert.Equal(0f, (-Vector2D.Zero).SignedAngleTo(-Vector2D.Zero));
+        }
+
+        [Fact]
+        public void SignedAngleTo_OppositeDirections_IsPositivePi()
+        {
+            // Cross((-1, 0), (1, 0)) evaluates to -0; the result must still be π, not -π.
+            Assert.Equal(Pi, new Vector2D(-1f, 0f).SignedAngleTo(Vector2D.UnitX));
+            Assert.Equal(Pi, Vector2D.UnitX.SignedAngleTo(new Vector2D(-1f, 0f)));
         }
 
         // ---- Projection & reflection ----

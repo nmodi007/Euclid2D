@@ -104,6 +104,16 @@ namespace Euclid2D.Core.Tests
         }
 
         [Fact]
+        public void Midpoint_OfExtremeFinitePoints_DoesNotOverflow()
+        {
+            var a = new Point2D(float.MaxValue, -float.MaxValue);
+            var m = Point2D.Midpoint(a, a);
+
+            Assert.True(m.IsValid);
+            Assert.Equal(a, m);
+        }
+
+        [Fact]
         public void Lerp_Endpoints_ReturnInputs()
         {
             var a = new Point2D(1f, 2f);

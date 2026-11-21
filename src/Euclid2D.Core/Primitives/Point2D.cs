@@ -117,9 +117,11 @@ namespace Euclid2D.Core
         /// <param name="a">The first point.</param>
         /// <param name="b">The second point.</param>
         /// <returns>The midpoint of the segment from <paramref name="a"/> to <paramref name="b"/>.</returns>
+        // Halving before adding keeps the result finite for any two finite points; (a + b) * 0.5
+        // overflows to infinity when both coordinates are near float.MaxValue.
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static Point2D Midpoint(Point2D a, Point2D b) =>
-            CreateUnchecked((a.X + b.X) * 0.5f, (a.Y + b.Y) * 0.5f);
+            CreateUnchecked(a.X * 0.5f + b.X * 0.5f, a.Y * 0.5f + b.Y * 0.5f);
 
         /// <summary>
         /// Linearly interpolates between <paramref name="a"/> and <paramref name="b"/>.

@@ -141,10 +141,13 @@ namespace Euclid2D.Core
         /// The direction of the vector in radians, measured counter-clockwise from +x, in the
         /// range (−π, π]. Returns 0 for the zero vector.
         /// </summary>
+        /// <remarks>
+        /// Negative zero components are treated as +0, so (−1, −0) has angle π rather than −π.
+        /// </remarks>
         public float Angle
         {
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            get => MathF.Atan2(Y, X);
+            get => MathF.Atan2(Math2D.PositiveZero(Y), Math2D.PositiveZero(X));
         }
 
         /// <summary>
@@ -283,7 +286,8 @@ namespace Euclid2D.Core
         /// <param name="other">The other vector.</param>
         /// <returns>The smallest angle between the two directions, in radians.</returns>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public float AngleTo(Vector2D other) => MathF.Atan2(MathF.Abs(Cross(this, other)), Dot(this, other));
+        public float AngleTo(Vector2D other) =>
+            MathF.Atan2(MathF.Abs(Cross(this, other)), Math2D.PositiveZero(Dot(this, other)));
 
         /// <summary>
         /// Returns the signed angle from this vector to <paramref name="other"/>, in radians, in
@@ -297,7 +301,8 @@ namespace Euclid2D.Core
         /// <param name="other">The other vector.</param>
         /// <returns>The signed angle from this vector to <paramref name="other"/>, in radians.</returns>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public float SignedAngleTo(Vector2D other) => MathF.Atan2(Cross(this, other), Dot(this, other));
+        public float SignedAngleTo(Vector2D other) =>
+            MathF.Atan2(Math2D.PositiveZero(Cross(this, other)), Math2D.PositiveZero(Dot(this, other)));
 
         // ---- Projection & reflection ----
 

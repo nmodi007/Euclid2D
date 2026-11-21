@@ -93,6 +93,18 @@ Operations are placed by **how many shapes they involve**.
   - `ClosestPoint(p)`, `DistanceTo(p)`
   - `ToImplicit()`: returns the `(a, b, c)` coefficients with `(a, b)` equal to `Normal`
 - **Equality:** `==` and `ApproximatelyEquals` compare the stored fields, as for all types (§5.2). `IsCoincident(other)` tests whether two lines are the same geometric line regardless of origin, with an option to ignore direction.
+- **Side classification:** `SideOf` returns the `LineSide` enum (`Right = -1`, `On = 0`, `Left = 1`), whose values equal the sign of `SignedDistance`. A point is `On` when `|SignedDistance| ≤ tolerance`, so a tolerance of 0 gives the exact sign.
+- **`Reverse()`** returns the same origin with the negated direction.
+- **`IsValid`** checks the constructor's full invariant (finite fields *and* unit-length `Direction`), so `default(Line2D)`, whose direction is zero, is not valid. `Ray2D` follows the same rule.
+
+### 5.5.1 `Ray2D` and `LineSegment2D`
+- **`Ray2D`** stores the same fields and follows the same validation and factories as `Line2D` (`FromPoints(origin, through)`, `FromPointAndDirection`, `FromPointAndAngle`). `GetPoint(distance)` throws `ArgumentOutOfRangeException` for a negative distance. `ClosestPoint` clamps to the origin. `ToLine()` converts without validation.
+- **`LineSegment2D`** stores `Start` and `End`; a zero-length segment is allowed and valid.
+  - `IsDegenerate` is true when the length is below the default tolerance. A degenerate segment's `Direction` and `Normal` are `Vector2D.Zero` (matching `NormalizeSafe`), its `ClosestPoint` is `Start`, and `ToLine()` throws `InvalidOperationException` (matching `Normalize`).
+  - `Displacement` is the unnormalized `End − Start`; `Direction` is unit length; `Normal` is the left normal (inward for a counter-clockwise polygon edge).
+  - `GetPoint(t)` uses the normalized parameter (0 at `Start`, 1 at `End`) and does not clamp, matching `Lerp`. `ClosestPoint` returns the endpoints exactly when the projection falls beyond them.
+  - Equality and `ApproximatelyEquals` are order-sensitive: a segment does not equal its `Reverse()`.
+  - `Bounds` (returning `Rectangle2D`) is deferred until `Rectangle2D` exists.
 
 ### 5.6 Rotated Shapes (`OrientedRectangle2D`, `Ellipse2D`)
 All rotated shapes store their orientation as a unit axis vector rather than an angle.
