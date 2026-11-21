@@ -88,13 +88,6 @@ namespace Euclid2D.Core
             get => default;
         }
 
-        /// <summary>The vector (1, 1).</summary>
-        public static Vector2D One
-        {
-            [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            get => CreateUnchecked(1f, 1f);
-        }
-
         /// <summary>The unit vector along +x, (1, 0). Its angle is 0.</summary>
         public static Vector2D UnitX
         {

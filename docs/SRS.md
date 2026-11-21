@@ -61,7 +61,8 @@
     * Methods: `DistanceTo`, `DistanceSquaredTo`, `Midpoint`, `Lerp`.
 * **`Vector2D` (`readonly struct`):**
     * Represents direction and magnitude `(x, y)`.
-    * Standard constants: `Zero`, `One`, `UnitX`, `UnitY`.
+    * Standard constants: `Zero`, `UnitX`, `UnitY`. There is deliberately no `One` constant: (1, 1) has length √2, and the name invites mistaking it for a unit vector. Use `new Vector2D(1f, 1f)` when that value is needed.
+    * Factory: `FromAngle(radians)` returns the unit vector at an angle measured counter-clockwise from +x.
     * Operations: Addition, subtraction, scalar multiplication/division, unary negation, `Dot`, `Cross` (2D wedge/perp-dot product returning scalar), `Magnitude`, `MagnitudeSquared`, `Normalize`, `NormalizeSafe` (handles zero-length vectors without `NaN`), `Perpendicular` (CW/CCW), `Reflect`, `ProjectOnto`, `Rotate`, `AngleTo`, `SignedAngleTo`.
 
 #### 3.3 Transformation Matrices

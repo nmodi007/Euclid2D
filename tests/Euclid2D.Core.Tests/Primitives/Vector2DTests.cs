@@ -42,7 +42,6 @@ namespace Euclid2D.Core.Tests
         {
             Assert.Equal(new Vector2D(0f, 0f), Vector2D.Zero);
             Assert.Equal(default(Vector2D), Vector2D.Zero);
-            Assert.Equal(new Vector2D(1f, 1f), Vector2D.One);
             Assert.Equal(new Vector2D(1f, 0f), Vector2D.UnitX);
             Assert.Equal(new Vector2D(0f, 1f), Vector2D.UnitY);
         }
@@ -336,7 +335,7 @@ namespace Euclid2D.Core.Tests
         [Fact]
         public void Lerp_NonFiniteT_Throws()
         {
-            var ex = Assert.Throws<ArgumentException>(() => Vector2D.Lerp(Vector2D.Zero, Vector2D.One, float.NaN));
+            var ex = Assert.Throws<ArgumentException>(() => Vector2D.Lerp(Vector2D.Zero, Vector2D.UnitX, float.NaN));
             Assert.Equal("t", ex.ParamName);
         }
 
