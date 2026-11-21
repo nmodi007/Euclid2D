@@ -23,3 +23,6 @@ BenchmarkDotNet.Artifacts/
 .DS_Store
 Thumbs.db
 *~
+## Sample output
+/output/
+samples/**/output/

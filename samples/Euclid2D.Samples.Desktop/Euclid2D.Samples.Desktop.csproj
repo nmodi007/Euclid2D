@@ -6,6 +6,8 @@
   </ItemGroup>
 
   <ItemGroup>
+    <PackageReference Include="SkiaSharp" />
+    <!-- Native Skia binaries for Linux; the SkiaSharp package itself ships Windows and macOS natives. -->
     <PackageReference Include="SkiaSharp.NativeAssets.Linux" />
   </ItemGroup>
 
