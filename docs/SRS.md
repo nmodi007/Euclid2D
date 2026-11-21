@@ -1,0 +1,149 @@
+# Software Requirements Specification (SRS)
+## Pure C# 2D Computational Geometry & Math Library
+
+### 1. Project Overview & Goals
+* **Purpose:** A high-performance, zero-allocation, thread-safe 2D geometry and mathematics library written exclusively in pure C#.
+* **Target Domains:** 2D rendering/drawing pipelines (including **SkiaSharp** canvas/path/geometry workflows), physics simulations, spatial partitioning, collision detection, and game engines (specifically compatible with **Unity 6**).
+* **Constraints:**
+    * **Language Version:** Strictly **C# 9.0** (`<LangVersion>9.0</LangVersion>`).
+    * **Dependencies:** Zero third-party or external dependencies. Relies strictly on standard .NET Base Class Library (BCL) primitives (`System`, `System.Numerics`, `System.Runtime.CompilerServices`, `System.Runtime.InteropServices`).
+    * **Dependency Isolation & Companion Interop:** The **Core Geometry Assembly** MUST remain strictly independent with zero external/third-party dependencies, relying only on standard .NET Base Class Library (BCL) types. **SkiaSharp** support SHOULD be provided either via a dedicated optional companion/extension assembly (e.g., `*.SkiaSharp`) or guarded by compile-time symbols (e.g., `#if SKIASHARP`) so consumers who do not use SkiaSharp incur no dependency or overhead.
+    * **Architecture:** Production-ready, deterministic, memory-efficient, and inherently thread-safe.
+
+---
+
+### 2. Core Architectural & Non-Functional Requirements
+
+#### 2.1 Immutability & Value Semantics
+* **Read-Only Value Types:** All primitive mathematical structures and geometric shapes MUST be declared as `readonly struct` (or `readonly record struct` where C# 9 rules allow—note: `record struct` is C# 10, so strictly use `readonly struct` with explicit `IEquatable<T>` and `GetHashCode()` implementations).
+* **Thread Safety:** Because all core primitives are immutable `readonly struct` types with no shared mutable static state, all read and mathematical operations are inherently thread-safe for concurrent simulation loops and multi-threaded job systems (e.g., Unity C# Job System).
+* **Memory Layout:** Apply `[StructLayout(LayoutKind.Sequential)]` on all primitives to guarantee predictable memory alignment, cache locality, and seamless blittable interop with native rendering/physics buffers.
+
+#### 2.2 Performance & Memory Efficiency
+* **Zero Heap Allocations:** Core math, intersections, transformations, and distance queries MUST NOT allocate on the managed heap (no `new class()`, boxing, LINQ, or closures in hot paths).
+* **Pass-by-Reference:** Large structs (e.g., `Matrix3x2`, `Polygon`, `OrientedBoundingBox`) MUST accept `in` parameters (`in Vector2D`, `in Matrix3x2`) to prevent unnecessary stack copying.
+* **Aggressive Inlining:** Decorate small, high-frequency properties, operators, and helper methods with `[MethodImpl(MethodImplOptions.AggressiveInlining)]`.
+* **Buffer Reuse for Variable-Size Shapes:** Shapes with dynamic vertex counts (e.g., `Polygon`, `Polyline`) MUST operate on `ReadOnlySpan<Point2D>` / `Span<Point2D>` or `ReadOnlyMemory<Point2D>` rather than forcing `List<T>` or `T[]` allocations.
+
+#### 2.3 Unity 6 & Cross-Runtime Compatibility
+* **Target Framework:** Compatible with `.NET Standard 2.1` (Unity 6's baseline API compatibility level) as well as `.NET 8+`.
+* **Unity Interop:** Provide implicit/explicit conversion operators or structural compatibility without referencing `UnityEngine.dll` (via compile-time directives `#if UNITY_5_3_OR_NEWER` if optional bridge extensions are included, while keeping the core assembly 100% engine-agnostic).
+
+#### 2.4 SkiaSharp Interoperability & Drawing Integration
+* **Primitive Conversions (Zero/Minimal Allocation):** Provide explicit or extension conversion helpers between core value types and SkiaSharp structs where applicable, such as:
+    * `Point2D` / `Vector2D` <-> `SKPoint`
+    * `Rectangle2D` <-> `SKRect`
+    * `Matrix3x2` / `Transform2D` <-> `SKMatrix`
+* **Canvas & Path Drawing Helpers:**
+    * Provide extension methods to draw or append core geometric primitives onto an `SKCanvas` or `SKPath` (e.g., drawing `LineSegment2D`, `Ray2D` clipped to bounds, `Circle2D`, `Ellipse2D`, `Rectangle2D`, `OrientedRectangle2D`, `Triangle2D`, `Capsule2D`, and `PolygonView2D` / `ReadOnlySpan<Point2D>`).
+    * Reuse `Span<Point2D>` / `ReadOnlySpan<SKPoint>` buffers where possible during tessellation and path construction to minimize heap allocations during frame rendering.
+* **Coordinate & Winding Awareness:**
+    * Document SkiaSharp coordinate conventions clearly in XML comments (such as top-left origin `(0, 0)` with `+Y` downward on `SKCanvas`, and clockwise vs. counter-clockwise path direction semantics when building `SKPath` objects for hit-testing or clipping).
+    * Support converting SkiaSharp `SKPath` contour/point data into span-backed views or buffers for simulation, spatial queries, and collision checks without mutating the source `SKPath`.
+
+---
+
+### 3. Functional Requirements: Mathematical Primitives
+
+#### 3.1 Scalar Math & Floating-Point Precision (`Math2D`)
+* **Precision Mode:** Define a compile-time or library-wide precision strategy (`float` / `Single` primary for Unity/GPU alignment, with optional `double` precision overloads where accuracy is critical).
+* **Epsilon Comparisons:** Implement `ApproximatelyEqual(a, b, epsilon)` using relative and absolute tolerance to prevent floating-point drift in simulation steps.
+* **Core Utilities:** Fast clamping, linear interpolation (`Lerp`, `InverseLerp`, `SmoothStep`), angle normalization (`WrapAngle`, `DegreesToRadians`, `RadiansToDegrees`), and deterministic trigonometry helpers.
+
+#### 3.2 Points & Vectors
+* **`Point2D` (`readonly struct`):**
+    * Represents an absolute position `(x, y)` in 2D Euclidean space.
+    * Distinct type from `Vector2D` to enforce semantic correctness:
+        * `Point2D - Point2D = Vector2D` (displacement)
+        * `Point2D + Vector2D = Point2D` (translation)
+        * `Point2D + Point2D` is disallowed (prevents nonsensical coordinate addition).
+    * Methods: `DistanceTo`, `DistanceSquaredTo`, `Midpoint`, `Lerp`.
+* **`Vector2D` (`readonly struct`):**
+    * Represents direction and magnitude `(x, y)`.
+    * Standard constants: `Zero`, `One`, `UnitX`, `UnitY`.
+    * Operations: Addition, subtraction, scalar multiplication/division, unary negation, `Dot`, `Cross` (2D wedge/perp-dot product returning scalar), `Magnitude`, `MagnitudeSquared`, `Normalize`, `NormalizeSafe` (handles zero-length vectors without `NaN`), `Perpendicular` (CW/CCW), `Reflect`, `ProjectOnto`, `Rotate`, `AngleTo`, `SignedAngleTo`.
+
+#### 3.3 Transformation Matrices
+* **`Matrix3x2` / `Transform2D` (`readonly struct`):**
+    * 2D affine transformation matrix supporting translation, rotation, uniform/non-uniform scaling, and shearing.
+    * Methods: `CreateTranslation`, `CreateRotation`, `CreateScale`, `CreateTRS` (Translation-Rotation-Scale), `Invert` (with `TryInvert` boolean guard), `Multiply`, `TransformPoint(in Point2D)`, `TransformVector(in Vector2D)`.
+
+---
+
+### 4. Functional Requirements: Linear & Curved Primitives
+
+#### 4.1 Linear Primitives
+* **`Line2D` (`readonly struct`):** Infinite line defined by a point and normalized direction (or implicit form `ax + by + c = 0`). Supports `DistanceTo(Point2D)`, `ClosestPoint(Point2D)`, `SideOf(Point2D)` (left/right/collinear classification).
+* **`Ray2D` (`readonly struct`):** Origin `Point2D` and normalized direction `Vector2D`. Supports `GetPoint(float distance)`, `ClosestPoint(Point2D)`, `DistanceTo(Point2D)`.
+* **`LineSegment2D` (`readonly struct`):** Defined by `Start` (`Point2D`) and `End` (`Point2D`). Properties: `Length`, `LengthSquared`, `Midpoint`, `Direction`, `Normal`. Methods: `ClosestPoint(Point2D)`, `DistanceTo(Point2D)`, `Bounds` (returns `Rectangle2D`).
+
+#### 4.2 Closed 2D Shapes (Structs)
+All closed shapes MUST implement a common contract (via generic constraints or `IShape2D` interface without boxing): `Area`, `Perimeter`, `Centroid`, `Bounds` (`Rectangle2D`), `Contains(in Point2D)`, and `ClosestPoint(in Point2D)`.
+
+* **`Rectangle2D` (AABB - Axis-Aligned Bounding Box, `readonly struct`):**
+    * Defined by `Min` (`Point2D`) and `Max` (`Point2D`), with convenience constructors for `(x, y, width, height)` and `(center, size)`.
+    * Operations: `Width`, `Height`, `Center`, `Size`, `Union`, `Intersect` (overlap region), `Expand`, `Contains(in Rectangle2D)`, `Overlaps(in Rectangle2D)`.
+* **`OrientedRectangle2D` (OBB, `readonly struct`):**
+    * Defined by `Center` (`Point2D`), `HalfExtents` (`Vector2D`), and `Rotation` (radians or unit axis vectors).
+    * Operations: `GetCorners` (writes into a caller-provided `Span<Point2D>` of length 4 to avoid heap allocation), `Contains(in Point2D)`.
+* **`Circle2D` (`readonly struct`):**
+    * Defined by `Center` (`Point2D`) and `Radius` (`float`).
+    * Operations: `Diameter`, `Circumference`, `Area`, `Contains(in Point2D)`, `Overlaps(in Circle2D)`, `PointAtAngle(float radians)`.
+* **`Ellipse2D` (`readonly struct`):**
+    * Defined by `Center` (`Point2D`), `RadiusX` (`float`), `RadiusY` (`float`), and `Rotation` (`float`).
+    * Operations: `Area`, `ApproximatePerimeter` (Ramanujan approximation), `Contains(in Point2D)`, `PointAtAngle(float radians)`.
+* **`Triangle2D` (`readonly struct`):**
+    * Defined by vertices `A`, `B`, `C` (`Point2D`).
+    * Properties & Operations: `Area` (signed and unsigned), `WindingOrder` (CW/CCW/Collinear), `Centroid`, `Incenter`, `Circumcircle` (returns `Circle2D`), `BarycentricCoordinates(in Point2D)`, `Contains(in Point2D)`.
+* **`Capsule2D` (`readonly struct`):**
+    * Defined by `PointA`, `PointB` (`Point2D`), and `Radius` (`float`). Essential for 2D character controllers and swept-circle simulations.
+* **`PolygonView2D` (`readonly ref struct` or span-backed `readonly struct`):**
+    * Operates over `ReadOnlySpan<Point2D>` for zero-allocation queries on arbitrary vertex buffers.
+    * Operations: `SignedArea`, `IsConvex`, `Centroid`, `Contains(in Point2D)` (winding number / ray-casting), `Bounds`.
+
+---
+
+### 5. Functional Requirements: Computational Geometry & Simulation Engine
+
+#### 5.1 Collision & Intersection Queries (`Intersection2D`)
+Provide static, allocation-free boolean overlap tests (`Intersects`) and detailed contact solvers (`TryIntersect` outputting a `readonly struct` `IntersectionResult2D` or `Manifold2D` containing contact points, surface normal, and penetration depth):
+* **Raycasting:** `Ray2D` against `LineSegment2D`, `Circle2D`, `Rectangle2D`, `OrientedRectangle2D`, `Triangle2D`, `Ellipse2D`, and `PolygonView2D` (returning hit distance `t`, hit `Point2D`, and surface `Normal`).
+* **Primitive vs. Primitive Overlap & Contact Manifolds:**
+    * `Circle2D` vs. `Circle2D`, `Rectangle2D`, `OrientedRectangle2D`, `Triangle2D`, `LineSegment2D`, `Capsule2D`.
+    * `Rectangle2D` vs. `Rectangle2D`, `Triangle2D`, `LineSegment2D`.
+    * `OrientedRectangle2D` vs. `OrientedRectangle2D` (Separating Axis Theorem - SAT).
+    * `Triangle2D` vs. `Triangle2D` (SAT).
+    * `LineSegment2D` vs. `LineSegment2D` (exact intersection point and collinear overlap handling).
+
+#### 5.2 Swept Collision (Continuous Collision Detection - CCD)
+* Linear sweep tests for moving `Circle2D` and `Rectangle2D` along a velocity `Vector2D` over `dt` against static primitives to prevent tunneling in high-speed simulations.
+
+#### 5.3 Drawing & Tessellation Utilities (`Tessellation2D`)
+To support rendering pipelines without allocating intermediate arrays, provide `Span<Point2D>` writer methods:
+* **Curve & Shape Discretization:** Sample `Circle2D`, `Ellipse2D`, `Capsule2D`, and `Arc2D` into line segments or triangle fans written directly into a caller-supplied `Span<Point2D>` based on angular step or maximum chord error tolerance.
+* **Triangulation:** Ear-clipping triangulation for simple polygons into a caller-provided `Span<int>` index buffer.
+* **Convex Hull:** Monotone Chain (`O(n log n)`) convex hull generation writing vertices into an output `Span<Point2D>`.
+
+#### 5.4 Spatial Queries (Allocation-Free)
+* **Bounding Volume Generation:** Compute tight bounding `Rectangle2D` or minimum bounding `Circle2D` (Welzl's algorithm) from a `ReadOnlySpan<Point2D>`.
+* **Closest Feature Solvers:** Closest points between any two line segments, point-to-polygon edge, and circle-to-triangle.
+
+---
+
+### 6. Code Quality, API Design & Verification Standards
+
+#### 6.1 C# 9.0 Specific Idioms
+* Use **target-typed `new()`** expressions internally for clean, concise initialization.
+* Use **init-only properties (`init`)** where construction flexibility is needed without sacrificing post-construction immutability.
+* Use **pattern matching** (`is`, `and`, `or`, relational patterns) for clean geometric classification (e.g., quadrant checks, winding order).
+* Strictly avoid C# 10+ features (`file-scoped namespaces`, `global using`, `record struct`, `required` members) to ensure 100% clean compilation under C# 9.0.
+
+#### 6.2 Defensive Validation & Determinism
+* **Input Validation:** Constructors for shapes with invariants (e.g., negative radius in `Circle2D` or `Min > Max` in `Rectangle2D`) must either normalize deterministically or throw `ArgumentOutOfRangeException` with clear diagnostics.
+* **NaN / Infinity Guards:** Provide `IsValid` / `IsFinite` properties on all primitives to catch simulation instabilities early.
+* **XML Documentation:** 100% of public types, methods, properties, and parameters MUST have comprehensive XML doc comments (`/// <summary>`, `<param>`, `<returns>`) explaining coordinate conventions (e.g., right-handed vs. left-handed angle rotation, CCW winding order).
+
+#### 6.3 Testing & Benchmarking Requirements
+* **Unit Test Coverage:** At least 95% branch coverage across all primitives, degenerate cases (zero-length segments, collinear triangles, tangent intersections, parallel rays), and floating-point boundary conditions.
+* **Allocation Verification:** Automated benchmark/memory tests verifying `0 B` allocated on the managed heap across all intersection, distance, transformation, and span-based tessellation APIs.
+* **Interop & Rendering Parity Tests:** Include unit tests verifying round-trip conversions (`Point2D`, `Rectangle2D`, `Matrix3x2`), boundary/degenerate values, and `SKPath` / `SKCanvas` drawing helpers when SkiaSharp is referenced, while keeping core library unit tests runnable with zero SkiaSharp dependency.
