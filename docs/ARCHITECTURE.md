@@ -61,3 +61,14 @@ Methods that produce results write into a caller-supplied `Span<T>` rather than 
 **Fixed-size outputs: throw on a short buffer.**
 - When the result size never varies (for example, the 4 corners of a rectangle or oriented rectangle), there is no sizing helper and no `Try` method.
 - The method requires a buffer of at least that size and throws `ArgumentException` if it is shorter, since a short buffer can only be a programming error. This matches the validation policy in 5.1.
+
+### 5.4 Where Operations Live
+Operations are placed by **how many shapes they involve**.
+
+- **One shape (optionally with a point, vector, or scalar): instance member.** Examples: `circle.Area`, `circle.Bounds`, `circle.Contains(in Point2D)`, `circle.ClosestPoint(in Point2D)`, `circle.Translate(in Vector2D)`. These belong to the shape and do not multiply with the number of shape types.
+- **Two shapes: static `Intersection2D`.** Overlap tests (`Intersects`), contact queries (`TryIntersect`), and raycasts against shapes live in the static `Intersection2D` class.
+  - Each shape pair's algorithm is implemented **once**, with overloads in both argument orders (for example, `Intersects(in Circle2D, in Rectangle2D)` and `Intersects(in Rectangle2D, in Circle2D)`) forwarding to the single implementation.
+  - Shared algorithms (such as the Separating Axis Theorem) live alongside the queries that use them.
+  - Shapes do not reference each other's types for pairwise queries, keeping each shape type small and independent.
+- **File organization.** `Intersection2D` is a `static partial class` split across files by shape (for example, `Intersection2D.Circle.cs`, `Intersection2D.Rectangle.cs`).
+- **Instance forwarders are deferred.** Convenience members such as `circle.Intersects(in Rectangle2D)` that forward to `Intersection2D` may be added later for discoverability; they are not part of the initial API, to avoid doubling the documented surface.

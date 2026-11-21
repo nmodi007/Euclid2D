@@ -107,6 +107,8 @@ All closed shapes MUST implement a common contract (via generic constraints or `
 ### 5. Functional Requirements: Computational Geometry & Simulation Engine
 
 #### 5.1 Collision & Intersection Queries (`Intersection2D`)
+Single-shape operations (area, bounds, point containment, closest point, transforms) are instance members of each shape. All queries involving two shapes are static members of `Intersection2D`, with each pair implemented once and exposed in both argument orders. See `ARCHITECTURE.md` §5.4.
+
 Provide static, allocation-free boolean overlap tests (`Intersects`) and detailed contact solvers (`TryIntersect` outputting a `readonly struct` `IntersectionResult2D` or `Manifold2D` containing contact points, surface normal, and penetration depth):
 * **Raycasting:** `Ray2D` against `LineSegment2D`, `Circle2D`, `Rectangle2D`, `OrientedRectangle2D`, `Triangle2D`, `Ellipse2D`, and `PolygonView2D` (returning hit distance `t`, hit `Point2D`, and surface `Normal`).
 * **Primitive vs. Primitive Overlap & Contact Manifolds:**
