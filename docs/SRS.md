@@ -74,7 +74,7 @@
 ### 4. Functional Requirements: Linear & Curved Primitives
 
 #### 4.1 Linear Primitives
-* **`Line2D` (`readonly struct`):** Infinite line defined by a point and normalized direction (or implicit form `ax + by + c = 0`). Supports `DistanceTo(Point2D)`, `ClosestPoint(Point2D)`, `SideOf(Point2D)` (left/right/collinear classification).
+* **`Line2D` (`readonly struct`):** Infinite oriented line stored as `Origin` (`Point2D`) and unit `Direction` (`Vector2D`). Factories: `FromPoints`, `FromPointAndAngle`, `FromImplicit(a, b, c)`. Supports `GetPoint(t)`, `Normal`, `SignedDistance(Point2D)`, `DistanceTo(Point2D)`, `ClosestPoint(Point2D)`, `SideOf(Point2D)` (left/right/collinear classification), `ToImplicit()`, and `IsCoincident(Line2D)`. See `ARCHITECTURE.md` §5.5.
 * **`Ray2D` (`readonly struct`):** Origin `Point2D` and normalized direction `Vector2D`. Supports `GetPoint(float distance)`, `ClosestPoint(Point2D)`, `DistanceTo(Point2D)`.
 * **`LineSegment2D` (`readonly struct`):** Defined by `Start` (`Point2D`) and `End` (`Point2D`). Properties: `Length`, `LengthSquared`, `Midpoint`, `Direction`, `Normal`. Methods: `ClosestPoint(Point2D)`, `DistanceTo(Point2D)`, `Bounds` (returns `Rectangle2D`).
 

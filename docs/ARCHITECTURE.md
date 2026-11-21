@@ -72,3 +72,17 @@ Operations are placed by **how many shapes they involve**.
   - Shapes do not reference each other's types for pairwise queries, keeping each shape type small and independent.
 - **File organization.** `Intersection2D` is a `static partial class` split across files by shape (for example, `Intersection2D.Circle.cs`, `Intersection2D.Rectangle.cs`).
 - **Instance forwarders are deferred.** Convenience members such as `circle.Intersects(in Rectangle2D)` that forward to `Intersection2D` may be added later for discoverability; they are not part of the initial API, to avoid doubling the documented surface.
+
+### 5.5 Line Representation (`Line2D`)
+- **Stored fields:** `Origin` (`Point2D`) and `Direction` (unit-length `Vector2D`). This matches `Ray2D`, which stores the same fields with travel limited to `t ≥ 0`, and converts naturally to and from `LineSegment2D`.
+- **Validation:** the public constructor normalizes nothing; a zero-length or non-finite direction throws (§5.1). Factories accept non-unit directions and normalize them explicitly.
+- **Lines are oriented.** `Direction` defines which side is left. Reversing it swaps left and right, which affects `SideOf`, `SignedDistance`, and half-plane clipping.
+- **Factories:** `FromPoints(a, b)`, `FromPointAndAngle(point, radians)`, and `FromImplicit(a, b, c)` for the form `ax + by + c = 0`.
+- **Computed members:**
+  - `GetPoint(t) = Origin + t · Direction`
+  - `Normal`: the left perpendicular of `Direction`
+  - `SignedDistance(p) = cross(Direction, p − Origin)`, positive on the left (consistent with counter-clockwise-positive conventions); because `Direction` is unit length, this costs a single cross product
+  - `SideOf(p)`: left / right / on the line, using the tolerance rules
+  - `ClosestPoint(p)`, `DistanceTo(p)`
+  - `ToImplicit()`: returns the `(a, b, c)` coefficients with `(a, b)` equal to `Normal`
+- **Equality:** `==` and `ApproximatelyEquals` compare the stored fields, as for all types (§5.2). `IsCoincident(other)` tests whether two lines are the same geometric line regardless of origin, with an option to ignore direction.
