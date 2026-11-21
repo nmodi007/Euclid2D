@@ -1,0 +1,125 @@
+# Unity 6 and SkiaSharp Integration
+
+This document describes how **Euclid2D.Core** is consumed by Unity 6 and by SkiaSharp, and what each adapter is responsible for. The coordinate, angle, winding, and tolerance rules referenced here are defined in [COORDINATE-AND-WINDING-CONVENTIONS.md](COORDINATE-AND-WINDING-CONVENTIONS.md).
+
+## 1. Principles
+
+- **Core is renderer-agnostic.** It holds pure mathematical types and algorithms. It never references `UnityEngine`, `SkiaSharp`, or any other rendering library.
+- **Adapters convert at the boundary.** Each adapter maps Core values to its target's types and conventions. Conversion logic lives only in the adapter, never in Core and never scattered through application code.
+- **Dependencies point inward.** Adapters depend on Core; Core depends on nothing beyond the .NET Standard 2.1 base library.
+
+```
+            Euclid2D.Core  (netstandard2.1, no dependencies)
+              ▲                         ▲
+              │                         │
+   Euclid2D.SkiaSharp            Unity adapter
+   (netstandard2.1 + SkiaSharp)  (Unity-side, UnityEngine)
+```
+
+## 2. Build targets and language constraints
+
+| Project | Target | Notes |
+|---|---|---|
+| Euclid2D.Core | `netstandard2.1` | Consumed by Unity and SkiaSharp. |
+| Euclid2D.SkiaSharp | `netstandard2.1` | References Core and SkiaSharp 2.88.8. |
+| Samples, tests, benchmarks | `net8.0` | Never shipped to Unity. |
+
+- **Language version is C# 9.0** (set in `Directory.Build.props`), because Unity 6 compiles with Roslyn at C# 9.0.
+- **.NET Standard 2.1** matches Unity 6's default API Compatibility Level, and Unity supports .NET Standard managed plug-ins under both of its profiles.
+- Core and SkiaSharp code must avoid the C# 9 features Unity 6 does not support, so the same source can be compiled inside Unity if ever needed:
+  - covariant return types
+  - module initializers
+  - suppressing the `localsinit` flag
+  - extensible calling conventions for unmanaged function pointers
+  - init-only setters (`init`) and records that rely on them, unless `System.Runtime.CompilerServices.IsExternalInit` is declared
+- Core uses `System.MathF` for `float` math, never `UnityEngine.Mathf`.
+
+## 3. Unity 6 adapter
+
+### Packaging
+
+- Unity consumes Core as a managed plug-in: the compiled `Euclid2D.Core.dll` (or its source) placed in the Unity project, for example under `Assets/Plugins/Euclid2D/`.
+- The Unity adapter requires `UnityEngine`, which is not available as a NuGet package, so it lives on the Unity side (for example, in its own assembly definition) rather than in this .NET solution.
+- `Euclid2D.SkiaSharp` is **not** imported into Unity.
+
+### Coordinates
+
+- Unity's 2D plane (XY, viewed from −z) is y-up with counter-clockwise-positive rotation, matching Core. **No coordinate flip is needed.**
+- Core points and vectors map directly to `Vector2`, or to the XY components of `Vector3` with z set by the caller.
+- Both Core and Unity use `float`, so conversion is exact.
+
+### Angles
+
+- Core angles are in **radians**. Unity's `Transform` rotations and `Quaternion.Euler` use **degrees**.
+- The adapter converts radians to degrees when setting a rotation about z. The direction needs no change: positive is counter-clockwise in both.
+
+### Equality
+
+- Core's default tolerance (1e-5f) matches Unity's `Vector2` equality threshold, so a point that is "the same" in Core is also "the same" in Unity.
+
+### Responsibilities
+
+The Unity adapter provides:
+
+- conversions between Core points/vectors and `Vector2` / `Vector3`
+- radian ↔ degree conversion for rotations
+- helpers that turn Core shapes into Unity drawing input (for example, sampled outline points for a `LineRenderer`, or vertices for a mesh)
+
+## 4. SkiaSharp adapter
+
+### Coordinates
+
+- SkiaSharp's canvas is **y-down** with the origin at the top-left, so the adapter flips y.
+- SkiaSharp uses `float` (`SKPoint`), so conversion is exact apart from the flip.
+
+### Choosing how to flip
+
+There are two ways to flip; the adapter uses one consistently.
+
+**Option A — Canvas transform (recommended)**
+
+- Before drawing geometry, the adapter applies a view transform to the canvas: scale y by −1, translate by the drawing height, plus any zoom/pan.
+- Core coordinates are then passed to SkiaSharp unchanged.
+- Positive sweep angles in SkiaSharp arc calls appear counter-clockwise on screen, matching Core.
+- **Text and bitmaps draw upside-down** under this transform. The adapter draws them through a helper that re-flips locally around the anchor point, then restores the canvas.
+
+**Option B — Per-point mapping**
+
+- The adapter maps each point as `y_screen = height − y` and leaves the canvas untransformed.
+- Text and bitmaps draw upright with no extra work.
+- Every angle passed to SkiaSharp must be **negated**, since a counter-clockwise angle in Core is clockwise in y-down screen space.
+
+Option A is recommended because it keeps all geometry and angle conversion in one transform, which is harder to get wrong than negating angles at every call site. Text handling is isolated in a single helper.
+
+### Angles
+
+- SkiaSharp arc, rotation, and matrix APIs take **degrees**. The adapter converts from Core's radians.
+- Under Option A, the direction needs no change. Under Option B, it is negated.
+
+### Shape mapping
+
+| Core | SkiaSharp |
+|---|---|
+| Point / vector | `SKPoint` |
+| Segment | `DrawLine`, or `SKPath` move/line |
+| Axis-aligned rectangle | `SKRect` built from the min and max corners (under Option B, the flipped y values swap which edge is top, so the adapter re-orders them) |
+| Circle | `DrawCircle` or `SKPath.AddCircle` |
+| Ellipse | `SKPath.AddOval`, then transformed by a rotation for the ellipse's angle |
+| Arc | `SKPath.AddArc` / `ArcTo`, with degree conversion |
+| Polygon | `SKPath` with `Close()` |
+
+### Responsibilities
+
+The SkiaSharp adapter provides:
+
+- the view transform (Option A) and the upright-text/bitmap helper
+- conversions from Core types to `SKPoint`, `SKRect`, and `SKPath`
+- radian → degree conversion for arcs and rotations
+
+Styling (color, stroke width, fill) belongs to the adapter and application, never to Core.
+
+## 5. Open items
+
+- **Unity serialization:** Unity's serializer only handles `[Serializable]` types with public (or `[SerializeField]`) non-readonly fields. Decide whether Core types are made Unity-serializable or whether the Unity adapter provides serializable mirror types for Inspector use.
+- **Unity packaging format:** prebuilt DLL in `Assets/Plugins`, or a Unity Package Manager (UPM) package.
+- **SkiaSharp flip:** confirm Option A as the final choice once the text helper is prototyped.
