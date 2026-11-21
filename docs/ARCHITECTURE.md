@@ -75,9 +75,9 @@ Operations are placed by **how many shapes they involve**.
 
 ### 5.5 Line Representation (`Line2D`)
 - **Stored fields:** `Origin` (`Point2D`) and `Direction` (unit-length `Vector2D`). This matches `Ray2D`, which stores the same fields with travel limited to `t ≥ 0`, and converts naturally to and from `LineSegment2D`.
-- **Validation:** the public constructor normalizes nothing; a zero-length or non-finite direction throws (§5.1). Factories accept non-unit directions and normalize them explicitly.
+- **Validation:** consistent with §5.1, the public constructor does not normalize. It requires a finite, unit-length `Direction` (length within the default tolerance of 1) and throws otherwise. Factories such as `FromPoints` and `FromPointAndDirection(point, direction)` accept any non-zero direction and normalize it explicitly; a zero-length direction throws.
 - **Lines are oriented.** `Direction` defines which side is left. Reversing it swaps left and right, which affects `SideOf`, `SignedDistance`, and half-plane clipping.
-- **Factories:** `FromPoints(a, b)`, `FromPointAndAngle(point, radians)`, and `FromImplicit(a, b, c)` for the form `ax + by + c = 0`.
+- **Factories:** `FromPoints(a, b)`, `FromPointAndDirection(point, direction)`, `FromPointAndAngle(point, radians)`, and `FromImplicit(a, b, c)` for the form `ax + by + c = 0`.
 - **Computed members:**
   - `GetPoint(t) = Origin + t · Direction`
   - `Normal`: the left perpendicular of `Direction`
