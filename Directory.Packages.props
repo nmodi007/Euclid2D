@@ -4,7 +4,7 @@
   </PropertyGroup>
   <ItemGroup>
     <!-- Interop & Sample -->
-    <PackageVersion Include="SkiaSharp" Version="2.88.8" />
+    <PackageVersion Include="SkiaSharp" Version="4.157.0" />
 
     <!-- Unit Tests -->
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
