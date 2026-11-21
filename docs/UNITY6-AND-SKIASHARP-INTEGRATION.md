@@ -21,7 +21,7 @@ This document describes how **Euclid2D.Core** is consumed by Unity 6 and by Skia
 | Project | Target | Notes |
 |---|---|---|
 | Euclid2D.Core | `netstandard2.1` | Consumed by Unity and SkiaSharp. |
-| Euclid2D.SkiaSharp | `netstandard2.1` | References Core and SkiaSharp 2.88.8. |
+| Euclid2D.SkiaSharp | `netstandard2.1` | References Core and SkiaSharp 4.157.0 (pinned in `Directory.Packages.props`). |
 | Samples, tests, benchmarks | `net8.0` | Never shipped to Unity. |
 
 - **Language version is C# 9.0** (set in `Directory.Build.props`), because Unity 6 compiles with Roslyn at C# 9.0.
