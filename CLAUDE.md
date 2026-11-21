@@ -7,7 +7,8 @@
 1. **C# 9.0 Only (`<LangVersion>9.0</LangVersion>`)**:
     - Do **not** use C# 10+ syntax such as file-scoped namespaces, global `using` directives, `record struct`, or `required` members.
     - Use standard block-scoped `namespace Euclid2D.Core... { ... }`.
-    - Prefer C# 9 idioms where helpful: `readonly struct`, `init`-only setters, target-typed `new()`, and pattern matching (`is`, `and`, `or`, relational patterns).
+    - Prefer C# 9 idioms where helpful: `readonly struct`, target-typed `new()`, and pattern matching (`is`, `and`, `or`, relational patterns).
+    - Do **not** use `init`-only setters or records: Unity 6 does not support them. Immutable types are built through constructors.
 2. **Zero External Dependencies**:
     - Never add NuGet packages or third-party references to `Euclid2D.Core`.
     - Use only standard .NET BCL namespaces (`System`, `System.Numerics`, `System.Runtime.CompilerServices`, `System.Runtime.InteropServices`).
@@ -17,11 +18,12 @@
     - Never mutate state in place or rely on mutable static fields. All operations must be deterministic and safe for multi-threaded execution (such as Unity C# Job System).
 4. **Memory Layout & Zero Heap Allocations**:
     - Decorate value structs with `[StructLayout(LayoutKind.Sequential)]` where appropriate for predictable memory layout and interop.
-    - Pass non-trivial structs using `in` parameters (`in Vector2D`, `in Matrix3x2`, `in Rectangle2D`, etc.) when avoiding copy overhead is beneficial.
+    - Pass non-trivial structs using `in` parameters (`in Vector2D`, `in Matrix2D`, `in Rectangle2D`, etc.) when avoiding copy overhead is beneficial.
     - Annotate small, hot-path methods, operators, and properties with `[MethodImpl(MethodImplOptions.AggressiveInlining)]`.
     - Avoid heap allocations in hot paths: no `new` class allocations, boxing, LINQ, closures/capturing lambdas, or unbounded array/list allocations.
     - Use `Span<T>` and `ReadOnlySpan<T>` for variable-length outputs (polygon vertices, hull points, triangulation indices, OBB corners).
 5. **Documentation & Validation**:
+    - Follow `docs/COORDINATE-AND-WINDING-CONVENTIONS.md` (y-up, radians counter-clockwise from +x, counter-clockwise winding positive, `float` scalars, default tolerance 1e-5f) and `docs/UNITY6-AND-SKIASHARP-INTEGRATION.md`.
     - Every public type, property, method, constructor, and parameter must include clear XML doc comments (`/// <summary>`, `<param>`, `<returns>`), explicitly stating angle units, coordinate/handedness assumptions, and winding conventions.
     - Validate invariants (`NaN`/`Infinity` checks via `IsFinite`/`IsValid`, non-negative radii, valid bounds) cleanly and deterministically.
 

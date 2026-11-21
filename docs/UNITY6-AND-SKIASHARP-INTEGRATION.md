@@ -31,7 +31,7 @@ This document describes how **Euclid2D.Core** is consumed by Unity 6 and by Skia
   - module initializers
   - suppressing the `localsinit` flag
   - extensible calling conventions for unmanaged function pointers
-  - init-only setters (`init`) and records that rely on them, unless `System.Runtime.CompilerServices.IsExternalInit` is declared
+  - init-only setters (`init`) and records that rely on them. Euclid2D does not use them; immutable types are built through constructors.
 - Core uses `System.MathF` for `float` math, never `UnityEngine.Mathf`.
 
 ## 3. Unity 6 adapter

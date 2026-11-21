@@ -15,25 +15,25 @@
 ### 2. Core Architectural & Non-Functional Requirements
 
 #### 2.1 Immutability & Value Semantics
-* **Read-Only Value Types:** All primitive mathematical structures and geometric shapes MUST be declared as `readonly struct` (or `readonly record struct` where C# 9 rules allow—note: `record struct` is C# 10, so strictly use `readonly struct` with explicit `IEquatable<T>` and `GetHashCode()` implementations).
+* **Read-Only Value Types:** All primitive mathematical structures and geometric shapes MUST be declared as `readonly struct` with explicit `IEquatable<T>` and `GetHashCode()` implementations. Records and init-only setters are not used; immutable types are built through constructors.
 * **Thread Safety:** Because all core primitives are immutable `readonly struct` types with no shared mutable static state, all read and mathematical operations are inherently thread-safe for concurrent simulation loops and multi-threaded job systems (e.g., Unity C# Job System).
 * **Memory Layout:** Apply `[StructLayout(LayoutKind.Sequential)]` on all primitives to guarantee predictable memory alignment, cache locality, and seamless blittable interop with native rendering/physics buffers.
 
 #### 2.2 Performance & Memory Efficiency
 * **Zero Heap Allocations:** Core math, intersections, transformations, and distance queries MUST NOT allocate on the managed heap (no `new class()`, boxing, LINQ, or closures in hot paths).
-* **Pass-by-Reference:** Large structs (e.g., `Matrix3x2`, `Polygon`, `OrientedBoundingBox`) MUST accept `in` parameters (`in Vector2D`, `in Matrix3x2`) to prevent unnecessary stack copying.
+* **Pass-by-Reference:** Large structs (e.g., `Matrix2D`, `Polygon`, `OrientedBoundingBox`) MUST accept `in` parameters (`in Vector2D`, `in Matrix2D`) to prevent unnecessary stack copying.
 * **Aggressive Inlining:** Decorate small, high-frequency properties, operators, and helper methods with `[MethodImpl(MethodImplOptions.AggressiveInlining)]`.
 * **Buffer Reuse for Variable-Size Shapes:** Shapes with dynamic vertex counts (e.g., `Polygon`, `Polyline`) MUST operate on `ReadOnlySpan<Point2D>` / `Span<Point2D>` or `ReadOnlyMemory<Point2D>` rather than forcing `List<T>` or `T[]` allocations.
 
 #### 2.3 Unity 6 & Cross-Runtime Compatibility
 * **Target Framework:** Compatible with `.NET Standard 2.1` (Unity 6's baseline API compatibility level) as well as `.NET 8+`.
-* **Unity Interop:** Provide implicit/explicit conversion operators or structural compatibility without referencing `UnityEngine.dll` (via compile-time directives `#if UNITY_5_3_OR_NEWER` if optional bridge extensions are included, while keeping the core assembly 100% engine-agnostic).
+* **Unity Interop:** The core assembly MUST NOT reference `UnityEngine.dll` or contain Unity-conditional code (`#if UNITY_...`); because Core is shipped to Unity as a prebuilt DLL, such code would never be compiled in. Conversions between Core types and Unity types (`Vector2`, `Vector3`), radian/degree conversion, and Inspector-editable mirror types are provided by the Unity-side adapter, as specified in `UNITY6-AND-SKIASHARP-INTEGRATION.md`.
 
 #### 2.4 SkiaSharp Interoperability & Drawing Integration
 * **Primitive Conversions (Zero/Minimal Allocation):** Provide explicit or extension conversion helpers between core value types and SkiaSharp structs where applicable, such as:
     * `Point2D` / `Vector2D` <-> `SKPoint`
     * `Rectangle2D` <-> `SKRect`
-    * `Matrix3x2` / `Transform2D` <-> `SKMatrix`
+    * `Matrix2D` <-> `SKMatrix`
 * **Canvas & Path Drawing Helpers:**
     * Provide extension methods to draw or append core geometric primitives onto an `SKCanvas` or `SKPath` (e.g., drawing `LineSegment2D`, `Ray2D` clipped to bounds, `Circle2D`, `Ellipse2D`, `Rectangle2D`, `OrientedRectangle2D`, `Triangle2D`, `Capsule2D`, and `PolygonView2D` / `ReadOnlySpan<Point2D>`).
     * Reuse `Span<Point2D>` / `ReadOnlySpan<SKPoint>` buffers where possible during tessellation and path construction to minimize heap allocations during frame rendering.
@@ -46,8 +46,8 @@
 ### 3. Functional Requirements: Mathematical Primitives
 
 #### 3.1 Scalar Math & Floating-Point Precision (`Math2D`)
-* **Precision Mode:** Define a compile-time or library-wide precision strategy (`float` / `Single` primary for Unity/GPU alignment, with optional `double` precision overloads where accuracy is critical).
-* **Epsilon Comparisons:** Implement `ApproximatelyEqual(a, b, epsilon)` using relative and absolute tolerance to prevent floating-point drift in simulation steps.
+* **Precision:** All Core types and operations use `float` (`Single`) for Unity and SkiaSharp alignment. No `double` overloads are provided.
+* **Epsilon Comparisons:** The default tolerance is `1e-5f`, exposed as a named constant, with overloads accepting a caller-supplied tolerance. Length-based comparisons use the tolerance directly; collinearity, parallelism, and zero-area tests scale it by the operands' size, as specified in `COORDINATE-AND-WINDING-CONVENTIONS.md`.
 * **Core Utilities:** Fast clamping, linear interpolation (`Lerp`, `InverseLerp`, `SmoothStep`), angle normalization (`WrapAngle`, `DegreesToRadians`, `RadiansToDegrees`), and deterministic trigonometry helpers.
 
 #### 3.2 Points & Vectors
@@ -64,7 +64,7 @@
     * Operations: Addition, subtraction, scalar multiplication/division, unary negation, `Dot`, `Cross` (2D wedge/perp-dot product returning scalar), `Magnitude`, `MagnitudeSquared`, `Normalize`, `NormalizeSafe` (handles zero-length vectors without `NaN`), `Perpendicular` (CW/CCW), `Reflect`, `ProjectOnto`, `Rotate`, `AngleTo`, `SignedAngleTo`.
 
 #### 3.3 Transformation Matrices
-* **`Matrix3x2` / `Transform2D` (`readonly struct`):**
+* **`Matrix2D` (`readonly struct`):**
     * 2D affine transformation matrix supporting translation, rotation, uniform/non-uniform scaling, and shearing.
     * Methods: `CreateTranslation`, `CreateRotation`, `CreateScale`, `CreateTRS` (Translation-Rotation-Scale), `Invert` (with `TryInvert` boolean guard), `Multiply`, `TransformPoint(in Point2D)`, `TransformVector(in Vector2D)`.
 
@@ -134,7 +134,7 @@ To support rendering pipelines without allocating intermediate arrays, provide `
 
 #### 6.1 C# 9.0 Specific Idioms
 * Use **target-typed `new()`** expressions internally for clean, concise initialization.
-* Use **init-only properties (`init`)** where construction flexibility is needed without sacrificing post-construction immutability.
+* Do **not** use init-only properties (`init`) or records; Unity 6 does not support them. Immutable types are built through constructors.
 * Use **pattern matching** (`is`, `and`, `or`, relational patterns) for clean geometric classification (e.g., quadrant checks, winding order).
 * Strictly avoid C# 10+ features (`file-scoped namespaces`, `global using`, `record struct`, `required` members) to ensure 100% clean compilation under C# 9.0.
 
@@ -146,4 +146,4 @@ To support rendering pipelines without allocating intermediate arrays, provide `
 #### 6.3 Testing & Benchmarking Requirements
 * **Unit Test Coverage:** At least 95% branch coverage across all primitives, degenerate cases (zero-length segments, collinear triangles, tangent intersections, parallel rays), and floating-point boundary conditions.
 * **Allocation Verification:** Automated benchmark/memory tests verifying `0 B` allocated on the managed heap across all intersection, distance, transformation, and span-based tessellation APIs.
-* **Interop & Rendering Parity Tests:** Include unit tests verifying round-trip conversions (`Point2D`, `Rectangle2D`, `Matrix3x2`), boundary/degenerate values, and `SKPath` / `SKCanvas` drawing helpers when SkiaSharp is referenced, while keeping core library unit tests runnable with zero SkiaSharp dependency.
+* **Interop & Rendering Parity Tests:** Include unit tests verifying round-trip conversions (`Point2D`, `Rectangle2D`, `Matrix2D`), boundary/degenerate values, and `SKPath` / `SKCanvas` drawing helpers when SkiaSharp is referenced, while keeping core library unit tests runnable with zero SkiaSharp dependency.

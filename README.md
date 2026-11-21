@@ -3,14 +3,14 @@
 **Euclid2D** is a high-performance, zero-allocation, thread-safe 2D computational geometry and mathematics library written in pure C# 9.0. It is designed for 2D rendering pipelines (including SkiaSharp), physics simulations, collision detection, and game engines such as Unity 6.
 
 ## Key Characteristics
-- **C# 9.0 (`<LangVersion>9.0</LangVersion>`)**: Uses `readonly struct` value types, `init` setters, target-typed `new()`, and pattern matching without C# 10+ syntax.
+- **C# 9.0 (`<LangVersion>9.0</LangVersion>`)**: Uses `readonly struct` value types with constructors, target-typed `new()`, and pattern matching without C# 10+ syntax.
 - **Zero External Dependencies in Core**: `Euclid2D.Core` targets `netstandard2.1` and relies solely on standard .NET Base Class Library (BCL) APIs.
 - **Immutability & Thread Safety**: Immutable value types with no shared mutable static state, safe for concurrent simulation loops and multi-threaded job systems (such as Unity C# Job System).
 - **Zero Heap Allocations in Hot Paths**: Uses `[StructLayout(LayoutKind.Sequential)]`, `in` parameters for non-trivial structs, `[MethodImpl(MethodImplOptions.AggressiveInlining)]`, and `Span<T>` / `ReadOnlySpan<T>` buffers.
 - **Optional SkiaSharp Companion**: `Euclid2D.SkiaSharp` provides conversions and `SKCanvas` / `SKPath` helpers while keeping `Euclid2D.Core` dependency-free.
 
 ## Solution Structure
-- `src/Euclid2D.Core`: Core 2D math, primitives (`Point2D`, `Vector2D`, `Matrix3x2`, `Line2D`, `Ray2D`, `LineSegment2D`), shapes (`Rectangle2D`, `OrientedRectangle2D`, `Circle2D`, `Ellipse2D`, `Triangle2D`, `Capsule2D`, `PolygonView2D`), `Intersection2D` queries, and `Tessellation2D` routines.
+- `src/Euclid2D.Core`: Core 2D math, primitives (`Point2D`, `Vector2D`, `Matrix2D`, `Line2D`, `Ray2D`, `LineSegment2D`), shapes (`Rectangle2D`, `OrientedRectangle2D`, `Circle2D`, `Ellipse2D`, `Triangle2D`, `Capsule2D`, `PolygonView2D`), `Intersection2D` queries, and `Tessellation2D` routines.
 - `src/Euclid2D.SkiaSharp`: Optional SkiaSharp conversions (`SKPoint`, `SKRect`, `SKMatrix`) and drawing/path utilities.
 - `tests/Euclid2D.Core.Tests`: Unit, degenerate-case, interop, and heap-allocation tests.
 - `benchmarks/Euclid2D.Benchmarks`: BenchmarkDotNet performance and allocation benchmarks.

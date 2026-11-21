@@ -19,7 +19,7 @@ Euclid2D follows a **layered, zero-allocation, data-oriented value-type architec
 - **`Math/`**: `Math2D` scalar helpers, epsilon equality, angle wrapping/conversions, interpolation (`Lerp`, `InverseLerp`, `SmoothStep`), and precision guards.
 - **`Primitives/`**:
     - `Point2D` (position) vs. `Vector2D` (displacement/direction)—kept distinct so `Point2D - Point2D = Vector2D` and `Point2D + Vector2D = Point2D`, while `Point2D + Point2D` is prevented by design.
-    - `Matrix3x2` / affine 2D transforms (`CreateTranslation`, `CreateRotation`, `CreateScale`, `CreateTRS`, `TryInvert`, point/vector transforms).
+    - `Matrix2D` affine 2D transforms (`CreateTranslation`, `CreateRotation`, `CreateScale`, `CreateTRS`, `TryInvert`, point/vector transforms). Named `Matrix2D` rather than `Matrix3x2` to avoid colliding with `System.Numerics.Matrix3x2`.
     - Linear primitives: `Line2D`, `Ray2D`, `LineSegment2D`.
 - **`Shapes/`**: Immutable value shapes (`Rectangle2D`, `OrientedRectangle2D`, `Circle2D`, `Ellipse2D`, `Triangle2D`, `Capsule2D`, and span-backed `PolygonView2D`).
 - **`Queries/`**: `Intersection2D`, contact manifolds/results, raycasting, overlap/distance/closest-point queries, bounding volumes, and swept collision (CCD) helpers.
