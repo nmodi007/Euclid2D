@@ -36,11 +36,20 @@ This document describes how **Euclid2D.Core** is consumed by Unity 6 and by Skia
 
 ## 3. Unity 6 adapter
 
-### Packaging
+### Packaging (decided for now)
 
-- Unity consumes Core as a managed plug-in: the compiled `Euclid2D.Core.dll` (or its source) placed in the Unity project, for example under `Assets/Plugins/Euclid2D/`.
-- The Unity adapter requires `UnityEngine`, which is not available as a NuGet package, so it lives on the Unity side (for example, in its own assembly definition) rather than in this .NET solution.
+**Current approach: prebuilt DLL.**
+
+- Unity consumes Core as a managed plug-in: the compiled `Euclid2D.Core.dll` is copied into the Unity project under `Assets/Plugins/Euclid2D/`.
+- Copy `Euclid2D.Core.xml` alongside it so IntelliSense shows the documentation comments, and `Euclid2D.Core.pdb` for debugging.
+- The DLL is re-copied by hand after each change to Core. Unity does not recompile it, which keeps script reloads fast.
+- The Unity adapter requires `UnityEngine`, which is not available as a NuGet package, so it lives as scripts in the Unity project (for example, under `Assets/Euclid2D/Adapter/`) rather than in this .NET solution.
 - `Euclid2D.SkiaSharp` is **not** imported into Unity.
+
+**Planned: Unity Package Manager (UPM) package.**
+
+- Later, Core and the Unity adapter move into a single versioned UPM package, referenced from a local folder during development and installable from a Git URL once the repository is accessible to other users (for example, course students).
+- Triggers for switching: other people need to install the library, or hand-copying the DLL becomes a frequent source of stale builds.
 
 ### Coordinates
 
@@ -131,5 +140,4 @@ Styling (color, stroke width, fill) belongs to the adapter and application, neve
 
 ## 5. Open items
 
-- **Unity packaging format:** prebuilt DLL in `Assets/Plugins`, or a Unity Package Manager (UPM) package.
 - **SkiaSharp flip:** confirm Option A as the final choice once the text helper is prototyped.
