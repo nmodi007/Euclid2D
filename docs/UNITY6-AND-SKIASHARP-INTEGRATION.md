@@ -94,9 +94,9 @@ The Unity adapter provides:
 
 ### Choosing how to flip
 
-There are two ways to flip; the adapter uses one consistently.
+There are two ways to flip; the adapter uses one consistently. **Option A is the decided approach** (confirmed after prototyping the upright-text helper; see "Implementation" below).
 
-**Option A — Canvas transform (recommended)**
+**Option A — Canvas transform (chosen)**
 
 - Before drawing geometry, the adapter applies a view transform to the canvas: scale y by −1, translate by the drawing height, plus any zoom/pan.
 - Core coordinates are then passed to SkiaSharp unchanged.
@@ -109,7 +109,7 @@ There are two ways to flip; the adapter uses one consistently.
 - Text and bitmaps draw upright with no extra work.
 - Every angle passed to SkiaSharp must be **negated**, since a counter-clockwise angle in Core is clockwise in y-down screen space.
 
-Option A is recommended because it keeps all geometry and angle conversion in one transform, which is harder to get wrong than negating angles at every call site. Text handling is isolated in a single helper.
+Option A was chosen because it keeps all geometry and angle conversion in one transform, which is harder to get wrong than negating angles at every call site. Text handling is isolated in a single helper, and the prototype showed the helper needs only a local save / translate / scale / restore per call.
 
 ### Angles
 
@@ -128,11 +128,36 @@ Option A is recommended because it keeps all geometry and angle conversion in on
 | Arc | `SKPath.AddArc` / `ArcTo`, with degree conversion |
 | Polygon | `SKPath` with `Close()` |
 
+### Implementation (Phase 1)
+
+All types live in the namespace `Euclid2D.SkiaSharp`.
+
+| Type | Role |
+|---|---|
+| `SkiaConversions` | `Point2D` / `Vector2D` ↔ `SKPoint` extension methods. Components are copied unchanged (no y-flip), because the canvas transform does the flip. |
+| `SkiaViewport` | `readonly struct` (20 bytes, passed `in`): canvas size in pixels, zoom (`PixelsPerUnit`), and pan (`Center`, the world point at the canvas center). Produces `WorldToScreenMatrix` / `ScreenToWorldMatrix`, maps points and vectors both ways (`WorldToScreen`, `ScreenToWorld`), reports the visible world bounds (`VisibleMin` / `VisibleMax`), and clips lines, rays, and segments to the visible area (`TryClipToVisible`). `FromWorldBounds` fits a world rectangle into the canvas. |
+| `SkiaWorldScope` | `readonly ref struct` returned by `SkiaWorldScope.Push(canvas, viewport)`. Saves the canvas, concatenates the world transform onto whatever matrix is already there (such as a device-pixel-ratio scale), and restores to the saved count on `Dispose`. Used with `using`; allocates nothing. |
+| `SkiaDraw` | Static draw helpers, called inside a `SkiaWorldScope`: `DrawSegment`, `DrawLine` and `DrawRay` (clipped to the visible area), `DrawPoint` (circular marker), `DrawVector` (arrow), and `DrawTextUpright` (string and `SKTextBlob` overloads). |
+
+**Pixel sizes.** Stroke widths, marker radii, arrowhead sizes, font sizes, and text offsets are in screen pixels and do not change with zoom. Each helper saves the canvas, translates to a world anchor point, and scales by `1 / PixelsPerUnit`, so it draws in a local y-up frame where one unit is one pixel; the caller's `SKPaint.StrokeWidth` (and dash intervals) are therefore pixels, and the paint is never modified. Anchoring at a world point also keeps the drawing coordinates small. `StrokeWidth = 0` is a one-pixel hairline. Shaft lengths and positions still scale with zoom.
+
+**Upright text.** `DrawTextUpright` uses the same local pixel frame with y flipped back (scale `1 / PixelsPerUnit`, `−1 / PixelsPerUnit`), which is SkiaSharp's native y-down text space, then draws with `SKCanvas.DrawText(…, SKTextAlign, SKFont, SKPaint)` and restores. SkiaSharp 4 removed the text members of `SKPaint`, so size and typeface come from `SKFont`; a parameterless `SKFont` has an empty typeface and draws nothing, so callers assign one (for example `SKTypeface.Default`). The baseline origin sits at the anchor; offsets are pixels with +y **up**, matching world y. The string overload allocates a temporary text blob inside SkiaSharp; the `SKTextBlob` overload allocates nothing. Bitmaps and images can reuse the same re-flip when needed.
+
+**Arrowheads.** In SkiaSharp 4, `SKPath` is immutable underneath and its `MoveTo` / `LineTo` / `Close` are obsolete, so rebuilding an arrowhead path every frame would be both deprecated and wasteful. Instead, `SkiaDraw.CreateUnitArrowHeadPath()` builds a unit arrowhead once (tip at the origin pointing +x, base at x = −1, width from y = −0.5 to 0.5), the caller keeps it, and `DrawVector` places it with translate / rotate / scale. Custom arrowheads drawn in the same unit frame can be passed instead. The shaft stops at the arrowhead's base.
+
+**Allocation.** Helpers take caller-owned `SKPaint`, `SKPath`, `SKFont`, and `SKTextBlob` objects, never modify them, and allocate nothing per call (except the string text overload noted above). Tests check this with `GC.GetAllocatedBytesForCurrentThread()`.
+
+**Clipping.** `DrawLine` and `DrawRay` clip to the visible area expanded by the stroke width plus 2 px (Liang–Barsky against a closed rectangle), so infinite geometry becomes a finite stroke and off-screen geometry costs nothing. `DrawSegment` clips the same way.
+
+**Visible bounds.** `SkiaViewport` reports `VisibleMin` and `VisibleMax` as two points for now. When `Rectangle2D` is added, a `VisibleBounds` property returning it will join them.
+
+**Native assets.** The `SkiaSharp` package ships Windows and macOS natives only. Executables that run on Linux (tests, samples) also reference `SkiaSharp.NativeAssets.Linux`; the `Euclid2D.SkiaSharp` library does not, so applications choose their own native package.
+
 ### Responsibilities
 
 The SkiaSharp adapter provides:
 
-- the view transform (Option A) and the upright-text/bitmap helper
+- the view transform (Option A) and the upright-text helper (bitmaps can reuse the same re-flip when needed)
 - conversions from Core types to `SKPoint`, `SKRect`, and `SKPath`
 - radian → degree conversion for arcs and rotations
 
@@ -140,4 +165,4 @@ Styling (color, stroke width, fill) belongs to the adapter and application, neve
 
 ## 5. Open items
 
-- **SkiaSharp flip:** confirm Option A as the final choice once the text helper is prototyped.
+- None. *(Resolved: the SkiaSharp flip uses Option A, the canvas transform. The upright-text helper was prototyped as `SkiaDraw.DrawTextUpright` and needs only a local re-flip per call; see section 4.)*

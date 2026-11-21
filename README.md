@@ -11,7 +11,8 @@
 
 ## Solution Structure
 - `src/Euclid2D.Core`: Core 2D math, primitives (`Point2D`, `Vector2D`, `Matrix2D`, `Line2D`, `Ray2D`, `LineSegment2D`), shapes (`Rectangle2D`, `OrientedRectangle2D`, `Circle2D`, `Ellipse2D`, `Triangle2D`, `Capsule2D`, `PolygonView2D`), `Intersection2D` queries, and `Tessellation2D` routines.
-- `src/Euclid2D.SkiaSharp`: Optional SkiaSharp conversions (`SKPoint`, `SKRect`, `SKMatrix`) and drawing/path utilities.
+- `src/Euclid2D.SkiaSharp`: Optional SkiaSharp adapter: `SKPoint` conversions, `SkiaViewport` (zoom/pan, world ↔ screen), `SkiaWorldScope` (y-up canvas transform), and `SkiaDraw` helpers with pixel-sized strokes, markers, arrows, and upright text.
+- `samples/Euclid2D.Samples.Desktop`: Renders a demo scene to PNG and SVG files (no window).
 - `tests/Euclid2D.Core.Tests`: Unit, degenerate-case, interop, and heap-allocation tests.
 - `benchmarks/Euclid2D.Benchmarks`: BenchmarkDotNet performance and allocation benchmarks.
 - `docs/`: Specifications, architecture notes, coordinate/winding conventions, and integration guides.
@@ -20,5 +21,6 @@
 ```bash
 dotnet build Euclid2D.sln
 dotnet test Euclid2D.sln
+dotnet run --project samples/Euclid2D.Samples.Desktop -- ./output   # writes euclid2d-demo.png and .svg
 dotnet run -c Release --project benchmarks/Euclid2D.Benchmarks/Euclid2D.Benchmarks.csproj
 ```

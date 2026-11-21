@@ -5,6 +5,9 @@
   <ItemGroup>
     <!-- Interop & Sample -->
     <PackageVersion Include="SkiaSharp" Version="4.157.0" />
+    <!-- Native Skia binaries for Linux; the SkiaSharp package itself ships only Windows and macOS natives.
+         Referenced by executables (tests, samples), never by the Euclid2D.SkiaSharp library. -->
+    <PackageVersion Include="SkiaSharp.NativeAssets.Linux" Version="4.157.0" />
 
     <!-- Unit Tests -->
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />

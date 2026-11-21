@@ -72,7 +72,7 @@ Core performs no coordinate conversion. Each adapter converts at its own boundar
 ### SkiaSharp
 
 - SkiaSharp's canvas is **y-down** with the origin at the top-left, so the adapter must flip y.
-- Either apply a canvas transform (scale y by −1, then translate by the drawing height), or map each point as `y_screen = height − y`.
+- The adapter applies a canvas transform (scale y by −1, then translate by the drawing height, plus zoom and pan) through `SkiaWorldScope`; this is Option A in `UNITY6-AND-SKIASHARP-INTEGRATION.md`. (The alternative, mapping each point as `y_screen = height − y`, was considered and not chosen.)
 - Flipping y reverses visual orientation: a counter-clockwise path in Core appears counter-clockwise on screen after the flip, which is the intended result.
 - **Caveat:** a whole-canvas flip also draws text and bitmaps upside-down. The adapter must handle text and images separately (for example, re-flipping locally before drawing them). See `UNITY6-AND-SKIASHARP-INTEGRATION.md`.
 
