@@ -57,12 +57,23 @@ This document describes how **Euclid2D.Core** is consumed by Unity 6 and by Skia
 
 - Core's default tolerance (1e-5f) matches Unity's `Vector2` equality threshold, so a point that is "the same" in Core is also "the same" in Unity.
 
+### Serialization (decided)
+
+Core types are **not** designed around Unity's serializer. Inspector editing is handled on the Unity side.
+
+- Unity only serializes public (or `[SerializeField]`), non-readonly fields. Making Core types fit that would force mutable public fields and let invalid values (a negative radius, a non-unit "unit" vector) bypass validation. Core types therefore stay free to be immutable, validated value types, with the same design for every consumer.
+- **Plain Unity fields first.** Where a component needs an editable shape, it holds Unity-serializable fields (for example, `Vector2 center` and `float radius`) and builds the Core type when it needs one. No extra type is required.
+- **Mirror types when reuse warrants it.** When the same editable shape appears in several components, the Unity adapter provides a small `[Serializable]` mirror type with a conversion to and from the Core type.
+- **Inspector values use Inspector-friendly units.** Angles are shown in degrees and converted to radians when building Core types. Fields use attributes such as `[Min(0)]`, `[Range]`, and `[Tooltip]` where they help.
+- Mirror types are added on demand, only for shapes actually edited in the Inspector.
+
 ### Responsibilities
 
 The Unity adapter provides:
 
 - conversions between Core points/vectors and `Vector2` / `Vector3`
 - radian ↔ degree conversion for rotations
+- Inspector-editable mirror types, added on demand (see Serialization)
 - helpers that turn Core shapes into Unity drawing input (for example, sampled outline points for a `LineRenderer`, or vertices for a mesh)
 
 ## 4. SkiaSharp adapter
@@ -120,6 +131,5 @@ Styling (color, stroke width, fill) belongs to the adapter and application, neve
 
 ## 5. Open items
 
-- **Unity serialization:** Unity's serializer only handles `[Serializable]` types with public (or `[SerializeField]`) non-readonly fields. Decide whether Core types are made Unity-serializable or whether the Unity adapter provides serializable mirror types for Inspector use.
 - **Unity packaging format:** prebuilt DLL in `Assets/Plugins`, or a Unity Package Manager (UPM) package.
 - **SkiaSharp flip:** confirm Option A as the final choice once the text helper is prototyped.
