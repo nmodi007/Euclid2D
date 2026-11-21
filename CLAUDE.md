@@ -18,7 +18,7 @@
     - Never mutate state in place or rely on mutable static fields. All operations must be deterministic and safe for multi-threaded execution (such as Unity C# Job System).
 4. **Memory Layout & Zero Heap Allocations**:
     - Decorate value structs with `[StructLayout(LayoutKind.Sequential)]` where appropriate for predictable memory layout and interop.
-    - Pass non-trivial structs using `in` parameters (`in Vector2D`, `in Matrix2D`, `in Rectangle2D`, etc.) when avoiding copy overhead is beneficial.
+    - Pass structs of **16 bytes or more** as `in` parameters (`in Matrix2D`, `in Rectangle2D`, `in LineSegment2D`, `in OrientedRectangle2D`, etc.). Pass smaller structs (`Point2D`, `Vector2D`, `Circle2D`) by value; `in` gives no benefit for them and can be slower.
     - Annotate small, hot-path methods, operators, and properties with `[MethodImpl(MethodImplOptions.AggressiveInlining)]`.
     - Avoid heap allocations in hot paths: no `new` class allocations, boxing, LINQ, closures/capturing lambdas, or unbounded array/list allocations.
     - Use `Span<T>` and `ReadOnlySpan<T>` for variable-length outputs (polygon vertices, hull points, triangulation indices, OBB corners).

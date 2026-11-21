@@ -5,14 +5,21 @@ Euclid2D follows a **layered, zero-allocation, data-oriented value-type architec
 
 ## 2. Layered Dependency Model
 ```text
-[ Benchmarks ] ──► [ Tests ]
-                       │
-                       ▼
-[ Euclid2D.SkiaSharp ] ──► [ Euclid2D.Core ] ──► (.NET BCL Only)
+Project                     Depends on
+─────────────────────────   ──────────────────────────────────────
+Euclid2D.Core               .NET BCL only
+Euclid2D.SkiaSharp          Euclid2D.Core, SkiaSharp
+Unity adapter               Euclid2D.Core, UnityEngine  (Unity project side)
+Euclid2D.Core.Tests         Euclid2D.Core, Euclid2D.SkiaSharp
+Euclid2D.Samples.Desktop    Euclid2D.Core, Euclid2D.SkiaSharp
+Euclid2D.Benchmarks         Euclid2D.Core
 ```
+Dependencies point inward: nothing depends on the adapters except samples and tests, and Core depends on nothing. The Unity adapter lives in the Unity project, not in this solution (see `UNITY6-AND-SKIASHARP-INTEGRATION.md`).
 
 - **Core Layer (`Euclid2D.Core`)**: Self-contained math, primitives, shapes, intersections, and tessellation. Zero third-party dependencies.
 - **Interop Layer (`Euclid2D.SkiaSharp`)**: Translates core primitives to/from SkiaSharp types (`SKPoint`, `SKRect`, `SKMatrix`) and draws onto `SKCanvas` / `SKPath` while keeping `Euclid2D.Core` clean.
+- **Unity Adapter (Unity project side)**: Converts Core types to and from Unity types, converts radians to degrees, and provides Inspector-editable mirror types. Not part of this solution.
+- **Samples (`Euclid2D.Samples.Desktop`)**: Desktop demonstrations using Core and the SkiaSharp adapter.
 - **Verification Layer (`Euclid2D.Core.Tests` & `Euclid2D.Benchmarks`)**: Validates mathematical accuracy, edge/degenerate cases, thread safety, and zero-allocation hot paths.
 
 ## 3. Domain Modules Inside `Euclid2D.Core`
@@ -65,9 +72,9 @@ Methods that produce results write into a caller-supplied `Span<T>` rather than 
 ### 5.4 Where Operations Live
 Operations are placed by **how many shapes they involve**.
 
-- **One shape (optionally with a point, vector, or scalar): instance member.** Examples: `circle.Area`, `circle.Bounds`, `circle.Contains(in Point2D)`, `circle.ClosestPoint(in Point2D)`, `circle.Translate(in Vector2D)`. These belong to the shape and do not multiply with the number of shape types.
+- **One shape (optionally with a point, vector, or scalar): instance member.** Examples: `circle.Area`, `circle.Bounds`, `circle.Contains(Point2D)`, `circle.ClosestPoint(Point2D)`, `circle.Translate(Vector2D)`. These belong to the shape and do not multiply with the number of shape types.
 - **Two shapes: static `Intersection2D`.** Overlap tests (`Intersects`), contact queries (`TryIntersect`), and raycasts against shapes live in the static `Intersection2D` class.
-  - Each shape pair's algorithm is implemented **once**, with overloads in both argument orders (for example, `Intersects(in Circle2D, in Rectangle2D)` and `Intersects(in Rectangle2D, in Circle2D)`) forwarding to the single implementation.
+  - Each shape pair's algorithm is implemented **once**, with overloads in both argument orders (for example, `Intersects(Circle2D, in Rectangle2D)` and `Intersects(in Rectangle2D, Circle2D)`) forwarding to the single implementation.
   - Shared algorithms (such as the Separating Axis Theorem) live alongside the queries that use them.
   - Shapes do not reference each other's types for pairwise queries, keeping each shape type small and independent.
 - **File organization.** `Intersection2D` is a `static partial class` split across files by shape (for example, `Intersection2D.Circle.cs`, `Intersection2D.Rectangle.cs`).

@@ -7,7 +7,7 @@
 * **Constraints:**
     * **Language Version:** Strictly **C# 9.0** (`<LangVersion>9.0</LangVersion>`).
     * **Dependencies:** Zero third-party or external dependencies. Relies strictly on standard .NET Base Class Library (BCL) primitives (`System`, `System.Numerics`, `System.Runtime.CompilerServices`, `System.Runtime.InteropServices`).
-    * **Dependency Isolation & Companion Interop:** The **Core Geometry Assembly** MUST remain strictly independent with zero external/third-party dependencies, relying only on standard .NET Base Class Library (BCL) types. **SkiaSharp** support SHOULD be provided either via a dedicated optional companion/extension assembly (e.g., `*.SkiaSharp`) or guarded by compile-time symbols (e.g., `#if SKIASHARP`) so consumers who do not use SkiaSharp incur no dependency or overhead.
+    * **Dependency Isolation & Companion Interop:** The **Core Geometry Assembly** MUST remain strictly independent with zero external/third-party dependencies, relying only on standard .NET Base Class Library (BCL) types. **SkiaSharp** support MUST be provided only through the dedicated optional companion assembly `Euclid2D.SkiaSharp`, so consumers who do not use SkiaSharp incur no dependency or overhead. Compile-time symbols (such as `#if SKIASHARP`) MUST NOT be used in Core.
     * **Architecture:** Production-ready, deterministic, memory-efficient, and inherently thread-safe.
 
 ---
@@ -21,7 +21,7 @@
 
 #### 2.2 Performance & Memory Efficiency
 * **Zero Heap Allocations:** Core math, intersections, transformations, and distance queries MUST NOT allocate on the managed heap (no `new class()`, boxing, LINQ, or closures in hot paths).
-* **Pass-by-Reference:** Large structs (e.g., `Matrix2D`, `Polygon`, `OrientedBoundingBox`) MUST accept `in` parameters (`in Vector2D`, `in Matrix2D`) to prevent unnecessary stack copying.
+* **Pass-by-Reference:** Structs of 16 bytes or more (e.g., `Matrix2D`, `Rectangle2D`, `LineSegment2D`, `OrientedRectangle2D`, `Triangle2D`) MUST be accepted as `in` parameters to prevent unnecessary copying. Smaller structs (`Point2D`, `Vector2D`, `Circle2D`) MUST be passed by value, since `in` gives no benefit for them and can be slower.
 * **Aggressive Inlining:** Decorate small, high-frequency properties, operators, and helper methods with `[MethodImpl(MethodImplOptions.AggressiveInlining)]`.
 * **Buffer Reuse for Variable-Size Shapes:** Shapes with dynamic vertex counts (e.g., `Polygon`, `Polyline`) MUST operate on `ReadOnlySpan<Point2D>` / `Span<Point2D>` or `ReadOnlyMemory<Point2D>` rather than forcing `List<T>` or `T[]` allocations.
 * **Span Output Conventions:** Variable-size outputs MUST provide a maximum-count sizing helper and a `TryX(..., Span<T> destination, out int written)` method that returns `false` (not throw) when `destination` is too small. Fixed-size outputs (e.g., rectangle corners) MUST throw `ArgumentException` when the buffer is shorter than required. See `ARCHITECTURE.md` §5.3.
@@ -67,7 +67,7 @@
 #### 3.3 Transformation Matrices
 * **`Matrix2D` (`readonly struct`):**
     * 2D affine transformation matrix supporting translation, rotation, uniform/non-uniform scaling, and shearing.
-    * Methods: `CreateTranslation`, `CreateRotation`, `CreateScale`, `CreateTRS` (Translation-Rotation-Scale), `Invert` (with `TryInvert` boolean guard), `Multiply`, `TransformPoint(in Point2D)`, `TransformVector(in Vector2D)`.
+    * Methods: `CreateTranslation`, `CreateRotation`, `CreateScale`, `CreateTRS` (Translation-Rotation-Scale), `Invert` (with `TryInvert` boolean guard), `Multiply`, `TransformPoint(Point2D)`, `TransformVector(Vector2D)`.
 
 ---
 
@@ -79,28 +79,28 @@
 * **`LineSegment2D` (`readonly struct`):** Defined by `Start` (`Point2D`) and `End` (`Point2D`). Properties: `Length`, `LengthSquared`, `Midpoint`, `Direction`, `Normal`. Methods: `ClosestPoint(Point2D)`, `DistanceTo(Point2D)`, `Bounds` (returns `Rectangle2D`).
 
 #### 4.2 Closed 2D Shapes (Structs)
-All closed shapes MUST implement a common contract (via generic constraints or `IShape2D` interface without boxing): `Area`, `Perimeter`, `Centroid`, `Bounds` (`Rectangle2D`), `Contains(in Point2D)`, and `ClosestPoint(in Point2D)`.
+All closed shapes MUST implement a common `IShape2D` interface. Generic code MUST consume it through constraints (`where T : struct, IShape2D`), which avoids boxing; passing a shape as an `IShape2D`-typed value or parameter boxes it and MUST NOT be used in hot paths. Contract: `Area`, `Perimeter`, `Centroid`, `Bounds` (`Rectangle2D`), `Contains(Point2D)`, and `ClosestPoint(Point2D)`.
 
 * **`Rectangle2D` (AABB - Axis-Aligned Bounding Box, `readonly struct`):**
     * Defined by `Min` (`Point2D`) and `Max` (`Point2D`), with convenience constructors for `(x, y, width, height)` and `(center, size)`.
     * Operations: `Width`, `Height`, `Center`, `Size`, `Union`, `Intersect` (overlap region), `Expand`, `Contains(in Rectangle2D)`, `Overlaps(in Rectangle2D)`.
 * **`OrientedRectangle2D` (OBB, `readonly struct`):**
     * Defined by `Center` (`Point2D`), `HalfExtents` (`Vector2D`), and unit axis `AxisX` (`Vector2D`); `AxisY` and `Rotation` (radians) are computed. Built from an angle with `FromAngle(center, halfExtents, radians)`. See `ARCHITECTURE.md` §5.6.
-    * Operations: `GetCorners` (writes into a caller-provided `Span<Point2D>` of length 4 to avoid heap allocation), `Contains(in Point2D)`.
+    * Operations: `GetCorners` (writes into a caller-provided `Span<Point2D>` of length 4 to avoid heap allocation), `Contains(Point2D)`.
 * **`Circle2D` (`readonly struct`):**
     * Defined by `Center` (`Point2D`) and `Radius` (`float`).
-    * Operations: `Diameter`, `Circumference`, `Area`, `Contains(in Point2D)`, `Overlaps(in Circle2D)`, `PointAtAngle(float radians)`.
+    * Operations: `Diameter`, `Circumference`, `Area`, `Contains(Point2D)`, `Overlaps(Circle2D)`, `PointAtAngle(float radians)`.
 * **`Ellipse2D` (`readonly struct`):**
     * Defined by `Center` (`Point2D`), `RadiusX` (`float`), `RadiusY` (`float`), and unit axis `AxisX` (`Vector2D`); `AxisY` and `Rotation` (radians) are computed. Built from an angle with `FromAngle(center, radiusX, radiusY, radians)`. See `ARCHITECTURE.md` §5.6.
-    * Operations: `Area`, `ApproximatePerimeter` (Ramanujan approximation), `Contains(in Point2D)`, `PointAtAngle(float radians)`.
+    * Operations: `Area`, `ApproximatePerimeter` (Ramanujan approximation), `Contains(Point2D)`, `PointAtAngle(float radians)`.
 * **`Triangle2D` (`readonly struct`):**
     * Defined by vertices `A`, `B`, `C` (`Point2D`).
-    * Properties & Operations: `Area` (signed and unsigned), `WindingOrder` (CW/CCW/Collinear), `Centroid`, `Incenter`, `Circumcircle` (returns `Circle2D`), `BarycentricCoordinates(in Point2D)`, `Contains(in Point2D)`.
+    * Properties & Operations: `Area` (signed and unsigned), `WindingOrder` (CW/CCW/Collinear), `Centroid`, `Incenter`, `Circumcircle` (returns `Circle2D`), `BarycentricCoordinates(Point2D)`, `Contains(Point2D)`.
 * **`Capsule2D` (`readonly struct`):**
     * Defined by `PointA`, `PointB` (`Point2D`), and `Radius` (`float`). Essential for 2D character controllers and swept-circle simulations.
 * **`PolygonView2D` (`readonly ref struct` or span-backed `readonly struct`):**
     * Operates over `ReadOnlySpan<Point2D>` for zero-allocation queries on arbitrary vertex buffers.
-    * Operations: `SignedArea`, `IsConvex`, `Centroid`, `Contains(in Point2D)` (winding number / ray-casting), `Bounds`.
+    * Operations: `SignedArea`, `IsConvex`, `Centroid`, `Contains(Point2D)` (winding number / ray-casting), `Bounds`.
 
 ---
 
