@@ -145,6 +145,41 @@ namespace Euclid2D.Core.Tests
             Assert.Equal("t", ex.ParamName);
         }
 
+        // ---- Operators with Vector2D ----
+
+        [Fact]
+        public void PointMinusPoint_IsDisplacementVector()
+        {
+            var from = new Point2D(1f, 2f);
+            var to = new Point2D(4f, 6f);
+
+            Vector2D d = to - from;
+
+            Assert.Equal(new Vector2D(3f, 4f), d);
+            Assert.Equal(5f, d.Magnitude, Precision);
+        }
+
+        [Fact]
+        public void PointPlusVector_Translates()
+        {
+            Assert.Equal(new Point2D(4f, 6f), new Point2D(1f, 2f) + new Vector2D(3f, 4f));
+        }
+
+        [Fact]
+        public void PointMinusVector_TranslatesBackward()
+        {
+            Assert.Equal(new Point2D(1f, 2f), new Point2D(4f, 6f) - new Vector2D(3f, 4f));
+        }
+
+        [Fact]
+        public void PointPlusDisplacement_ReturnsTarget()
+        {
+            var a = new Point2D(-2.5f, 7f);
+            var b = new Point2D(3f, -1.25f);
+
+            Assert.True((a + (b - a)).ApproximatelyEquals(b));
+        }
+
         // ---- Approximate equality ----
 
         [Fact]
@@ -314,6 +349,7 @@ namespace Euclid2D.Core.Tests
             total += a.ApproximatelyEquals(b, 0.5f) ? 1f : 0f;
             total += a == b ? 1f : 0f;
             total += a.Equals(b) ? 1f : 0f;
+            total += (b - a).X + (a + (b - a)).Y + (a - (b - a)).X;
             total += a.GetHashCode() & 1;
             return total;
         }

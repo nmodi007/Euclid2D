@@ -15,8 +15,8 @@ namespace Euclid2D.Core
     /// </para>
     /// <para>
     /// A point is a location, not a displacement. Displacements and directions are represented
-    /// by <c>Vector2D</c>, so that point − point yields a vector and point + vector yields a
-    /// point, while point + point is not defined.
+    /// by <see cref="Vector2D"/>, so that point − point yields a vector and point ± vector yields
+    /// a point, while point + point is not defined.
     /// </para>
     /// <para>
     /// Equality (<c>==</c>, <see cref="Equals(Point2D)"/>, <see cref="GetHashCode"/>) is exact.
@@ -40,15 +40,8 @@ namespace Euclid2D.Core
         /// <exception cref="ArgumentException"><paramref name="x"/> or <paramref name="y"/> is NaN or infinite.</exception>
         public Point2D(float x, float y)
         {
-            if (!float.IsFinite(x))
-            {
-                ThrowNotFinite(nameof(x), x);
-            }
-
-            if (!float.IsFinite(y))
-            {
-                ThrowNotFinite(nameof(y), y);
-            }
+            Math2D.ValidateFinite(x, nameof(x));
+            Math2D.ValidateFinite(y, nameof(y));
 
             X = x;
             Y = y;
@@ -144,10 +137,7 @@ namespace Euclid2D.Core
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static Point2D Lerp(Point2D a, Point2D b, float t)
         {
-            if (!float.IsFinite(t))
-            {
-                ThrowNotFinite(nameof(t), t);
-            }
+            Math2D.ValidateFinite(t, nameof(t));
 
             return CreateUnchecked(a.X + (b.X - a.X) * t, a.Y + (b.Y - a.Y) * t);
         }
@@ -213,7 +203,7 @@ namespace Euclid2D.Core
         /// Returns a hash code consistent with <see cref="Equals(Point2D)"/>.
         /// </summary>
         /// <returns>A hash code for this point.</returns>
-        public override int GetHashCode() => HashCode.Combine(NormalizeForHash(X), NormalizeForHash(Y));
+        public override int GetHashCode() => HashCode.Combine(Math2D.NormalizeForHash(X), Math2D.NormalizeForHash(Y));
 
         /// <summary>
         /// Returns the point formatted as <c>(x, y)</c> using the invariant culture.
@@ -221,6 +211,38 @@ namespace Euclid2D.Core
         /// <returns>A string representation of the point.</returns>
         public override string ToString() =>
             string.Format(CultureInfo.InvariantCulture, "({0}, {1})", X, Y);
+
+        /// <summary>
+        /// Returns the displacement from <paramref name="from"/> to <paramref name="to"/>.
+        /// </summary>
+        /// <param name="to">The end point.</param>
+        /// <param name="from">The start point.</param>
+        /// <returns>The vector <c>to − from</c>, pointing from <paramref name="from"/> to <paramref name="to"/>.</returns>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static Vector2D operator -(Point2D to, Point2D from) =>
+            Vector2D.CreateUnchecked(to.X - from.X, to.Y - from.Y);
+
+        /// <summary>
+        /// Translates <paramref name="point"/> by <paramref name="offset"/>.
+        /// </summary>
+        /// <remarks>Not validated: an overflow produces a point whose <see cref="IsValid"/> is <see langword="false"/>.</remarks>
+        /// <param name="point">The point to translate.</param>
+        /// <param name="offset">The displacement to apply.</param>
+        /// <returns>The translated point.</returns>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static Point2D operator +(Point2D point, Vector2D offset) =>
+            CreateUnchecked(point.X + offset.X, point.Y + offset.Y);
+
+        /// <summary>
+        /// Translates <paramref name="point"/> by the opposite of <paramref name="offset"/>.
+        /// </summary>
+        /// <remarks>Not validated: an overflow produces a point whose <see cref="IsValid"/> is <see langword="false"/>.</remarks>
+        /// <param name="point">The point to translate.</param>
+        /// <param name="offset">The displacement to subtract.</param>
+        /// <returns>The translated point.</returns>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static Point2D operator -(Point2D point, Vector2D offset) =>
+            CreateUnchecked(point.X - offset.X, point.Y - offset.Y);
 
         /// <summary>
         /// Exact comparison; use <see cref="ApproximatelyEquals(Point2D)"/> for computed values.
@@ -240,15 +262,5 @@ namespace Euclid2D.Core
         /// <returns><see langword="true"/> if either coordinate differs.</returns>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static bool operator !=(Point2D left, Point2D right) => !(left == right);
-
-        // float.Equals treats -0 and +0 as equal and all NaNs as equal, so they must hash the
-        // same. Normalizing here keeps hashing consistent on every runtime, including Unity's.
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private static float NormalizeForHash(float value) =>
-            value == 0f ? 0f : float.IsNaN(value) ? float.NaN : value;
-
-        [MethodImpl(MethodImplOptions.NoInlining)]
-        private static void ThrowNotFinite(string paramName, float value) =>
-            throw new ArgumentException($"Value must be finite, but was {value.ToString(CultureInfo.InvariantCulture)}.", paramName);
     }
 }

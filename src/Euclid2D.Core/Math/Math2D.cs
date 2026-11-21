@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.Runtime.CompilerServices;
 
 namespace Euclid2D.Core
@@ -51,5 +52,39 @@ namespace Euclid2D.Core
         [MethodImpl(MethodImplOptions.NoInlining)]
         private static void ThrowNegativeTolerance(float tolerance, string paramName) =>
             throw new ArgumentOutOfRangeException(paramName, tolerance, "Tolerance must be a non-negative number.");
+
+        /// <summary>
+        /// Throws <see cref="ArgumentException"/> if <paramref name="value"/> is NaN or infinite.
+        /// </summary>
+        /// <param name="value">The value to validate.</param>
+        /// <param name="paramName">The parameter name reported in the exception.</param>
+        /// <exception cref="ArgumentException">The value is NaN or infinite.</exception>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal static void ValidateFinite(float value, string paramName)
+        {
+            if (!float.IsFinite(value))
+            {
+                ThrowNotFinite(value, paramName);
+            }
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void ThrowNotFinite(float value, string paramName) =>
+            throw new ArgumentException(
+                $"Value must be finite, but was {value.ToString(CultureInfo.InvariantCulture)}.", paramName);
+
+        /// <summary>
+        /// Maps values that <see cref="float.Equals(float)"/> treats as equal to a single
+        /// representative, so that equal values always produce equal hash codes.
+        /// </summary>
+        /// <remarks>
+        /// <see cref="float.Equals(float)"/> treats -0 and +0 as equal and all NaNs as equal.
+        /// Normalizing before hashing keeps hashing consistent on every runtime, including Unity's.
+        /// </remarks>
+        /// <param name="value">The value to normalize.</param>
+        /// <returns>+0 for either zero, the canonical NaN for any NaN, otherwise the value unchanged.</returns>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal static float NormalizeForHash(float value) =>
+            value == 0f ? 0f : float.IsNaN(value) ? float.NaN : value;
     }
 }
