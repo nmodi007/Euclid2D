@@ -85,7 +85,7 @@ All closed shapes MUST implement a common contract (via generic constraints or `
     * Defined by `Min` (`Point2D`) and `Max` (`Point2D`), with convenience constructors for `(x, y, width, height)` and `(center, size)`.
     * Operations: `Width`, `Height`, `Center`, `Size`, `Union`, `Intersect` (overlap region), `Expand`, `Contains(in Rectangle2D)`, `Overlaps(in Rectangle2D)`.
 * **`OrientedRectangle2D` (OBB, `readonly struct`):**
-    * Defined by `Center` (`Point2D`), `HalfExtents` (`Vector2D`), and `Rotation` (radians or unit axis vectors).
+    * Defined by `Center` (`Point2D`), `HalfExtents` (`Vector2D`), and unit axis `AxisX` (`Vector2D`); `AxisY` and `Rotation` (radians) are computed. Built from an angle with `FromAngle(center, halfExtents, radians)`. See `ARCHITECTURE.md` §5.6.
     * Operations: `GetCorners` (writes into a caller-provided `Span<Point2D>` of length 4 to avoid heap allocation), `Contains(in Point2D)`.
 * **`Circle2D` (`readonly struct`):**
     * Defined by `Center` (`Point2D`) and `Radius` (`float`).
