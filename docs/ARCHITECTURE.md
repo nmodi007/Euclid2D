@@ -40,3 +40,10 @@ Euclid2D uses a **hybrid validation policy**:
 - **`IsValid` for non-throwing checks.** Callers that receive values from untrusted sources can test before constructing or using a value.
 - **Internal unchecked paths.** Code inside Core that already guarantees valid results (intersection outputs, transformed shapes) constructs types through internal constructors that skip validation, keeping hot paths free of redundant checks.
 - **Cost:** a validation check is a single comparison, and an exception allocates only when thrown, so the policy is compatible with zero-allocation hot paths.
+
+### 5.2 Equality & Hashing
+- **`==`, `!=`, and `Equals` are exact.** They compare components exactly, so `==`, `Equals`, and `GetHashCode` are always consistent and types work correctly as `Dictionary` keys and in `HashSet`s. This matches `System.Numerics.Vector2` and SkiaSharp's `SKPoint`.
+- **`ApproximatelyEquals` for computed values.** Every primitive and shape provides `ApproximatelyEquals(other)` using the default tolerance (1e-5f) and an overload taking a caller-supplied tolerance. Tolerance-based equality is never used for `==` or hashing, because it is not transitive and cannot be hashed consistently.
+- **Float edge cases follow .NET.** `Equals` follows `float.Equals` semantics (`NaN` equals `NaN`, keeping `Equals` reflexive); `==` follows IEEE semantics (`NaN != NaN`). `GetHashCode` combines component hashes with `System.HashCode`.
+- **Core algorithms use tolerance internally.** Intersection, containment, and collinearity tests apply the tolerance rules from `COORDINATE-AND-WINDING-CONVENTIONS.md`, so callers rarely compare computed points by hand.
+- **Documentation:** the XML doc on `==` states: "Exact comparison; use `ApproximatelyEquals` for computed values."

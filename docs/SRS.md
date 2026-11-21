@@ -143,6 +143,7 @@ To support rendering pipelines without allocating intermediate arrays, provide `
     * Public constructors MUST throw on invalid input: `ArgumentException` for non-finite values (`NaN`, `Infinity`) and `ArgumentOutOfRangeException` for violated invariants (e.g., negative radius in `Circle2D`, `Min > Max` in `Rectangle2D`), with clear diagnostics.
     * Constructors MUST NOT silently normalize. Normalization is offered only through explicitly named factory methods (e.g., `Rectangle2D.FromCorners(a, b)`, which orders any two corners into `Min`/`Max`).
     * Internal code that already guarantees valid values (e.g., intersection results, transformed shapes) MAY construct types through internal unchecked paths to keep hot paths free of redundant checks.
+* **Equality:** `==`, `!=`, `Equals`, and `GetHashCode` MUST be exact and mutually consistent. Every primitive and shape MUST provide `ApproximatelyEquals` with a default-tolerance overload and a caller-supplied-tolerance overload. Tolerance-based comparison MUST NOT be used for `==` or hashing.
 * **NaN / Infinity Guards:** Provide `IsValid` / `IsFinite` properties on all primitives to catch simulation instabilities early.
 * **XML Documentation:** 100% of public types, methods, properties, and parameters MUST have comprehensive XML doc comments (`/// <summary>`, `<param>`, `<returns>`) explaining coordinate conventions (e.g., right-handed vs. left-handed angle rotation, CCW winding order).
 
