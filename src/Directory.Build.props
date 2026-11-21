@@ -1,0 +1,24 @@
+<Project>
+  <!-- Inherit the repository-wide settings (C# 9.0, deterministic builds). -->
+  <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
+
+  <!--
+    Shipped libraries (Euclid2D.Core, Euclid2D.SkiaSharp) must document every public member.
+    The XML file also ships beside the DLL so IntelliSense shows the docs in Unity and IDEs.
+    Doc-comment warnings are errors here, so an undocumented or mis-documented public API fails the build:
+      CS1591  missing XML comment on a publicly visible type or member
+      CS1573  some parameters documented, others not
+      CS1572  <param> names a parameter that does not exist
+      CS1571  duplicate <param> tag
+      CS1574  cref that cannot be resolved
+      CS1580  invalid parameter type in a cref
+      CS1584  syntactically incorrect cref
+      CS1587  XML comment not placed on a valid element
+      CS1734  <paramref> names a parameter that does not exist
+    Tests, samples, and benchmarks are not shipped and are not covered.
+  -->
+  <PropertyGroup>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <WarningsAsErrors>$(WarningsAsErrors);CS1591;CS1573;CS1572;CS1571;CS1574;CS1580;CS1584;CS1587;CS1734</WarningsAsErrors>
+  </PropertyGroup>
+</Project>

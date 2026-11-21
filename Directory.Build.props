@@ -2,7 +2,5 @@
   <PropertyGroup>
     <LangVersion>9.0</LangVersion>
     <Deterministic>true</Deterministic>
-    <GenerateDocumentationFile>true</GenerateDocumentationFile>
-    <NoWarn>$(NoWarn);1591</NoWarn>
   </PropertyGroup>
 </Project>

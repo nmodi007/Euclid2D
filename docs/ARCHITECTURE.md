@@ -148,6 +148,9 @@ These conventions were established while implementing `Point2D` and `Vector2D`. 
 - `Lerp` methods do not clamp `t`; values outside [0, 1] extrapolate.
 - Symmetric binary operations (`Vector2D.Dot`, `Vector2D.Cross`) are static; operations on one value are instance members.
 
+#### Documentation enforcement
+- `src/Directory.Build.props` turns XML-doc warnings into build errors for the shipped libraries (`Euclid2D.Core`, `Euclid2D.SkiaSharp`): a public member without a doc comment, a `<param>` that doesn't match the signature, or an unresolvable `cref` fails the build. Tests, samples, and benchmarks are exempt.
+
 #### Formatting
 - `ToString` uses the invariant culture.
 - Points format as `(x, y)`; vectors format as `<x, y>`, so the two are easy to tell apart in the debugger.
