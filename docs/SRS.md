@@ -24,6 +24,7 @@
 * **Pass-by-Reference:** Large structs (e.g., `Matrix2D`, `Polygon`, `OrientedBoundingBox`) MUST accept `in` parameters (`in Vector2D`, `in Matrix2D`) to prevent unnecessary stack copying.
 * **Aggressive Inlining:** Decorate small, high-frequency properties, operators, and helper methods with `[MethodImpl(MethodImplOptions.AggressiveInlining)]`.
 * **Buffer Reuse for Variable-Size Shapes:** Shapes with dynamic vertex counts (e.g., `Polygon`, `Polyline`) MUST operate on `ReadOnlySpan<Point2D>` / `Span<Point2D>` or `ReadOnlyMemory<Point2D>` rather than forcing `List<T>` or `T[]` allocations.
+* **Span Output Conventions:** Variable-size outputs MUST provide a maximum-count sizing helper and a `TryX(..., Span<T> destination, out int written)` method that returns `false` (not throw) when `destination` is too small. Fixed-size outputs (e.g., rectangle corners) MUST throw `ArgumentException` when the buffer is shorter than required. See `ARCHITECTURE.md` §5.3.
 
 #### 2.3 Unity 6 & Cross-Runtime Compatibility
 * **Target Framework:** Compatible with `.NET Standard 2.1` (Unity 6's baseline API compatibility level) as well as `.NET 8+`.

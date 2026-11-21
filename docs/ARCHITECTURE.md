@@ -47,3 +47,17 @@ Euclid2D uses a **hybrid validation policy**:
 - **Float edge cases follow .NET.** `Equals` follows `float.Equals` semantics (`NaN` equals `NaN`, keeping `Equals` reflexive); `==` follows IEEE semantics (`NaN != NaN`). `GetHashCode` combines component hashes with `System.HashCode`.
 - **Core algorithms use tolerance internally.** Intersection, containment, and collinearity tests apply the tolerance rules from `COORDINATE-AND-WINDING-CONVENTIONS.md`, so callers rarely compare computed points by hand.
 - **Documentation:** the XML doc on `==` states: "Exact comparison; use `ApproximatelyEquals` for computed values."
+
+### 5.3 Variable-Length Outputs (Span Buffers)
+Methods that produce results write into a caller-supplied `Span<T>` rather than allocating. Two rules apply, depending on whether the result size varies.
+
+**Variable-size outputs: size first, then fill with `Try`.**
+- **Sizing helper.** Each variable-output method has a companion that returns the maximum number of items it can produce for a given input (for example, `GetMaxConvexHullCount(int inputCount)`, `GetTriangulationIndexCount(int vertexCount)`). This is a worst-case bound, not the exact count, and lets callers allocate a buffer once and reuse it every frame.
+- **`Try` pattern.** The method follows the standard .NET shape: `bool TryX(..., Span<T> destination, out int written)`.
+  - Returns `true` and sets `written` to the number of items written; only the first `written` items are meaningful.
+  - Returns `false` (and sets `written` to 0) if `destination` is too small. It does not throw for buffer size.
+- **Typical usage.** Allocate the buffer once at startup using the sizing helper, then call the `Try` method each frame with zero allocations.
+
+**Fixed-size outputs: throw on a short buffer.**
+- When the result size never varies (for example, the 4 corners of a rectangle or oriented rectangle), there is no sizing helper and no `Try` method.
+- The method requires a buffer of at least that size and throws `ArgumentException` if it is shorter, since a short buffer can only be a programming error. This matches the validation policy in 5.1.
