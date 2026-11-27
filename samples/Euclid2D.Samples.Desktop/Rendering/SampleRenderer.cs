@@ -59,8 +59,11 @@ internal static class SampleRenderer
     /// <summary>Draws the title and caption over a solid strip at the top, in canvas pixels.</summary>
     public static void DrawHeader(SKCanvas canvas, Palette palette, string title, string caption)
     {
-        palette.Fill.Color = Palette.Background;
+        palette.Fill.Color = Palette.Surface;
         canvas.DrawRect(0f, 0f, Width, HeaderPixels, palette.Fill);
+        palette.Stroke.Color = Palette.Grid;
+        palette.Stroke.StrokeWidth = 1f;
+        canvas.DrawLine(0f, HeaderPixels - 0.5f, Width, HeaderPixels - 0.5f, palette.Stroke);
         palette.Text.Color = Palette.Ink;
         canvas.DrawText(title, 20f, 30f, SKTextAlign.Left, palette.TitleFont, palette.Text);
         palette.Text.Color = Palette.Muted;

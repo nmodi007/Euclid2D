@@ -33,14 +33,14 @@ internal static class AnimationExporter
         using var renderer = new FrameRenderer(scale);
         using var labelPaint = new SKPaint { IsAntialias = true, Color = Palette.Ink };
         using var font = new SKFont(SKTypeface.Default, 15f);
-        using var border = new SKPaint { IsAntialias = true, Style = SKPaintStyle.Stroke, Color = Palette.Grid, StrokeWidth = 1f };
+        using var border = new SKPaint { IsAntialias = true, Style = SKPaintStyle.Stroke, Color = Palette.SheetBorder, StrokeWidth = 1f };
 
         // PNG: render each keyframe at full resolution, then draw it scaled into its cell.
         var info = new SKImageInfo((int)MathF.Ceiling(sheetWidth * scale), (int)MathF.Ceiling(sheetHeight * scale), SKColorType.Rgba8888, SKAlphaType.Premul);
         using (SKSurface sheet = SKSurface.Create(info) ?? throw new InvalidOperationException("Could not create the sheet surface."))
         {
             SKCanvas canvas = sheet.Canvas;
-            canvas.Clear(SKColors.White);
+            canvas.Clear(Palette.Surface);
             canvas.Scale(scale);
             var sampling = new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear);
 
@@ -62,7 +62,7 @@ internal static class AnimationExporter
         using (FileStream stream = File.Create(svg))
         using (SKCanvas canvas = SKSvgCanvas.Create(new SKRect(0f, 0f, sheetWidth, sheetHeight), stream))
         {
-            canvas.Clear(SKColors.White);
+            canvas.Clear(Palette.Surface);
             for (int i = 0; i < count; i++)
             {
                 float t = KeyTime(i, count, duration);

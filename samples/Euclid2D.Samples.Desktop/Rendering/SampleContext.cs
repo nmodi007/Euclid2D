@@ -231,7 +231,7 @@ internal sealed class SampleContext
 
     private SKPaint PrepareFill(SKColor color)
     {
-        Palette.Fill.Color = color.WithAlpha((byte)Math.Min((int)color.Alpha, 40));
+        Palette.Fill.Color = color.WithAlpha((byte)Math.Min((int)color.Alpha, Palette.FillAlpha));
         return Palette.Fill;
     }
 

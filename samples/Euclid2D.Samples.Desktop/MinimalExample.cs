@@ -30,7 +30,7 @@ internal static class MinimalExample
         using SKSurface surface = SKSurface.Create(info)
             ?? throw new InvalidOperationException("Could not create a SkiaSharp surface.");
         SKCanvas canvas = surface.Canvas;
-        canvas.Clear(SKColors.White);
+        canvas.Clear(Palette.Background);
 
         // 3. A viewport: which part of the world to show. Here, x from −4 to 4 and y from −2 to 3,
         //    fitted into the canvas with a 30-pixel margin.
@@ -38,11 +38,11 @@ internal static class MinimalExample
             width, height, new Point2D(-4f, -2f), new Point2D(4f, 3f), paddingPixels: 30f);
 
         // 4. Paints, a font and an arrowhead belong to the application. Sizes are in pixels.
-        using var axisPaint = new SKPaint { Color = SKColors.Gray, IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeWidth = 1.5f };
-        using var vectorPaint = new SKPaint { Color = SKColors.RoyalBlue, IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeWidth = 3f };
-        using var headPaint = new SKPaint { Color = SKColors.RoyalBlue, IsAntialias = true, Style = SKPaintStyle.Fill };
-        using var pointPaint = new SKPaint { Color = SKColors.Crimson, IsAntialias = true, Style = SKPaintStyle.Fill };
-        using var textPaint = new SKPaint { Color = SKColors.Black, IsAntialias = true };
+        using var axisPaint = new SKPaint { Color = Palette.Axis, IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeWidth = 1.5f };
+        using var vectorPaint = new SKPaint { Color = Palette.Blue, IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeWidth = 3f };
+        using var headPaint = new SKPaint { Color = Palette.Blue, IsAntialias = true, Style = SKPaintStyle.Fill };
+        using var pointPaint = new SKPaint { Color = Palette.Red, IsAntialias = true, Style = SKPaintStyle.Fill };
+        using var textPaint = new SKPaint { Color = Palette.Ink, IsAntialias = true };
         using var font = new SKFont(SKTypeface.Default, 18f);
         using SKPath arrowHead = SkiaDraw.CreateUnitArrowHeadPath();
 

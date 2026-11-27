@@ -31,8 +31,8 @@ internal sealed class LinesRaysSegmentsSample : ISample
                 LineSide side = line.SideOf(q);
                 SKColor color = side switch
                 {
-                    LineSide.Left => Palette.Blue.WithAlpha(90),
-                    LineSide.Right => Palette.Orange.WithAlpha(110),
+                    LineSide.Left => Palette.Blue.WithAlpha(150),
+                    LineSide.Right => Palette.Orange.WithAlpha(150),
                     _ => Palette.Ink,
                 };
                 ctx.Point(q, color, radius: 2.5f);
