@@ -31,7 +31,7 @@ public static partial class Intersection2D
     // ---- Convex polygons: SAT + clipping ----
 
     /// <summary>
-    /// Tests two convex polygons (counter-clockwise; two-vertex polygons are segments) for
+    /// Tests two convex polygons (either winding; two-vertex polygons are segments) for
     /// overlap and, if <paramref name="computeManifold"/> is set, computes the manifold with the
     /// normal pointing from <paramref name="a"/> to <paramref name="b"/>.
     /// </summary>
@@ -40,13 +40,16 @@ public static partial class Intersection2D
     {
         manifold = default;
 
-        float separationA = MaxSeparation(a, b, out int edgeA);
+        float signA = OutwardSign(a);
+        float signB = OutwardSign(b);
+
+        float separationA = MaxSeparation(a, signA, b, out int edgeA);
         if (separationA > 0f)
         {
             return false;
         }
 
-        float separationB = MaxSeparation(b, a, out int edgeB);
+        float separationB = MaxSeparation(b, signB, a, out int edgeB);
         if (separationB > 0f)
         {
             return false;
@@ -78,16 +81,18 @@ public static partial class Intersection2D
         ReadOnlySpan<Point2D> reference = flip ? b : a;
         ReadOnlySpan<Point2D> incident = flip ? a : b;
         int referenceEdge = flip ? edgeB : edgeA;
+        float referenceSign = flip ? signB : signA;
+        float incidentSign = flip ? signA : signB;
         float separation = flip ? separationB : separationA;
 
         Point2D v1 = reference[referenceEdge];
         Point2D v2 = reference[Next(referenceEdge, reference.Length)];
         Vector2D tangent = (v2 - v1).Normalize();
-        Vector2D normal = tangent.PerpendicularRight(); // outward for a counter-clockwise polygon
+        Vector2D normal = tangent.PerpendicularRight() * referenceSign; // outward for either winding
         float depth = MathF.Max(0f, -separation);
         Vector2D manifoldNormal = flip ? -normal : normal;
 
-        int incidentEdge = IncidentEdge(incident, normal);
+        int incidentEdge = IncidentEdge(incident, incidentSign, normal);
         if (incidentEdge < 0)
         {
             // The incident polygon is a single point.
@@ -129,7 +134,7 @@ public static partial class Intersection2D
 
     // The largest separation of polygon b from the edges of polygon a (most positive = best
     // separating axis). Edge index −1 means a has no non-degenerate edges.
-    private static float MaxSeparation(ReadOnlySpan<Point2D> a, ReadOnlySpan<Point2D> b, out int edge)
+    private static float MaxSeparation(ReadOnlySpan<Point2D> a, float sign, ReadOnlySpan<Point2D> b, out int edge)
     {
         edge = -1;
         float best = float.NegativeInfinity;
@@ -144,7 +149,7 @@ public static partial class Intersection2D
                 continue;
             }
 
-            Vector2D normal = e.Normalize().PerpendicularRight();
+            Vector2D normal = e.Normalize().PerpendicularRight() * sign;
             float min = float.PositiveInfinity;
             foreach (Point2D w in b)
             {
@@ -162,7 +167,7 @@ public static partial class Intersection2D
     }
 
     // The edge of the polygon whose outward normal is most anti-parallel to referenceNormal.
-    private static int IncidentEdge(ReadOnlySpan<Point2D> polygon, Vector2D referenceNormal)
+    private static int IncidentEdge(ReadOnlySpan<Point2D> polygon, float sign, Vector2D referenceNormal)
     {
         int edge = -1;
         float best = float.PositiveInfinity;
@@ -176,7 +181,7 @@ public static partial class Intersection2D
                 continue;
             }
 
-            float dot = Vector2D.Dot(e.Normalize().PerpendicularRight(), referenceNormal);
+            float dot = Vector2D.Dot(e.Normalize().PerpendicularRight() * sign, referenceNormal);
             if (dot < best)
             {
                 best = dot;
@@ -226,6 +231,20 @@ public static partial class Intersection2D
         }
 
         return 2;
+    }
+
+    // +1 if the polygon is counter-clockwise (or has no area), −1 if clockwise: the factor that
+    // turns each edge's right perpendicular into its outward normal.
+    private static float OutwardSign(ReadOnlySpan<Point2D> polygon)
+    {
+        float twiceArea = 0f;
+        Point2D origin = polygon[0];
+        for (int i = 1; i + 1 < polygon.Length; i++)
+        {
+            twiceArea += Vector2D.Cross(polygon[i] - origin, polygon[i + 1] - origin);
+        }
+
+        return twiceArea < 0f ? -1f : 1f;
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

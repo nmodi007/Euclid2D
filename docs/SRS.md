@@ -131,7 +131,9 @@ Provide static, allocation-free boolean overlap tests (`Intersects`) and detaile
     * `Line2D` vs. `Line2D`: `TryIntersect(out Point2D)`; parallel or coincident lines report no single point.
 
 #### 5.2 Swept Collision (Continuous Collision Detection - CCD)
-* Linear sweep tests for moving `Circle2D` and `Rectangle2D` along a velocity `Vector2D` over `dt` against static primitives to prevent tunneling in high-speed simulations.
+* Linear sweep tests `Intersection2D.Sweep(moving, displacement, target, out SweepHit2D)` for a moving `Circle2D` (against `Circle2D`, `Capsule2D`, `LineSegment2D`, `Rectangle2D`, `OrientedRectangle2D`, `Triangle2D`, and convex or concave `PolygonView2D`) and a moving `Rectangle2D` (against `Rectangle2D`, `OrientedRectangle2D`, `Triangle2D`, `LineSegment2D`, convex `PolygonView2D`, and `Circle2D`), preventing tunneling in high-speed simulations. The displacement is `velocity · dt`.
+* `SweepHit2D` reports `Time` (the fraction of the displacement in [0, 1] at first contact), the contact `Point`, and a unit `Normal` pointing from the static shape toward the mover.
+* Semantics: the result is the first contact while the shapes move into each other; shapes already penetrating beyond the tolerance report `Time = 0`; shapes that only touch at the start and slide along or separate report no hit, so resting contact does not block motion.
 
 #### 5.3 Drawing & Tessellation Utilities (`Tessellation2D`)
 To support rendering pipelines without allocating intermediate arrays, provide `Span<Point2D>` writer methods:

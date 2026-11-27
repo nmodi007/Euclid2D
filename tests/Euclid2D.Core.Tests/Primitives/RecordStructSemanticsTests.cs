@@ -100,6 +100,7 @@ public class RecordStructSemanticsTests
         Assert.Equal(20, Unsafe.SizeOf<RaycastHit2D>());
         Assert.Equal(32, Unsafe.SizeOf<Manifold2D>());
         Assert.Equal(20, Unsafe.SizeOf<SegmentIntersection2D>());
+        Assert.Equal(20, Unsafe.SizeOf<SweepHit2D>());
     }
 
     [Fact]

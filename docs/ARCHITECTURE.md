@@ -29,7 +29,7 @@ Dependencies point inward: nothing depends on the adapters except samples and te
     - `Matrix2D` affine 2D transforms (`CreateTranslation`, `CreateRotation`, `CreateScale`, `CreateTRS`, `TryInvert`, point/vector transforms). Named `Matrix2D` rather than `Matrix3x2` to avoid colliding with `System.Numerics.Matrix3x2`.
     - Linear primitives: `Line2D`, `Ray2D`, `LineSegment2D`.
 - **`Shapes/`**: Immutable value shapes (`Rectangle2D`, `OrientedRectangle2D`, `Circle2D`, `Ellipse2D`, `Triangle2D`, `Capsule2D`, and span-backed `PolygonView2D`), all implementing `IShape2D`, plus the `WindingOrder` enum.
-- **`Queries/`**: `Intersection2D` (a static partial class split into `Intersection2D.cs` for the shared algorithms, `.Circle.cs`, `.Polygon.cs`, `.Linear.cs`, and `.Raycast.cs`), the result types `Manifold2D`, `RaycastHit2D`, and `SegmentIntersection2D` (with `SegmentIntersectionKind`), and later the swept collision (CCD) helpers. Bounding-volume factories live on the shapes (`Rectangle2D.FromPoints`, `Circle2D.FromPoints`).
+- **`Queries/`**: `Intersection2D` (a static partial class split into `Intersection2D.cs` for the shared algorithms, `.Circle.cs`, `.Polygon.cs`, `.Linear.cs`, and `.Raycast.cs`), the result types `Manifold2D`, `RaycastHit2D`, `SweepHit2D`, and `SegmentIntersection2D` (with `SegmentIntersectionKind`), and the swept collision (CCD) queries in `Intersection2D.Sweep.cs`. Bounding-volume factories live on the shapes (`Rectangle2D.FromPoints`, `Circle2D.FromPoints`).
 - **`Curves/`**: the `ICurve2D` contract, `Arc2D`, `QuadraticBezier2D`, `CubicBezier2D`, and span-backed `PathView2D` with `t` and arc-length evaluation, the Manim-style animation path model (see §5.9). Shared numerics live in the internal `CurveMath`.
 - **`Tessellation/`**: `Tessellation2D` span-writing curve discretization, polygon triangulation, and convex hull routines.
 
@@ -209,6 +209,14 @@ These conventions were established while implementing `Point2D` and `Vector2D`. 
 - **Closed shapes.** Touching counts as intersecting, with depth 0, consistent with `Contains` and `Overlaps`.
 - **Raycasts.** `maxDistance` is validated (negative or NaN throws `ArgumentOutOfRangeException`; +∞ is allowed and is the default). Hit normals face the ray. Rays starting inside a shape report a hit at distance 0 with normal `−direction`, matching common engine behavior.
 - **Memory.** Polygon vertices are built in `stackalloc` buffers or inline collection expressions; nothing allocates (tests verify 0 bytes).
+
+### 5.11 Swept Collision (`Intersection2D.Sweep`)
+- **Model.** The mover translates by `displacement` (`velocity · dt`) over time fraction [0, 1]; the target is static. For two moving shapes, sweep with the relative displacement.
+- **Moving circle.** Each target feature is inflated by the circle's radius: edges become capsules (two offset sides plus rounded ends) and the earliest approach time over all features wins. Exact for any polygon, convex or concave, and for circles, capsules, and segments.
+- **Moving rectangle.** Swept Separating Axis Theorem over both shapes' edge normals: on each axis the projection intervals give an entry and exit time; contact begins at the latest entry if it precedes the earliest exit. Exact for convex targets; concave polygons are rejected (`ArgumentException`). Against a circle, the circle is swept against the rectangle with the reversed displacement.
+- **Contact semantics.** Time of first contact while approaching. Penetration beyond the tolerance at the start reports `Time = 0` with the manifold or closest-point normal. Touching at the start without approaching (resting contact sliding, or separating) reports no hit, so characters can slide along floors and walls; this is deliberately stricter than the closed-shape rule of `Intersects`.
+- **Results.** `SweepHit2D.Normal` points from the static shape toward the mover (for sliding: remove the velocity component along `−Normal`). `Point` is the contact at impact; for rectangle sweeps it is the middle of the touching region.
+- **Verification.** Random-motion tests check that shapes touch at the reported time, are separated just before it, and never penetrate along the path when no hit is reported.
 ## 6. Roadmap
 Euclid2D.Core grows in increments, each shipped with full tests (validation, degenerate cases, `-0` hashing, invariant formatting, and 0-byte allocation checks):
 
@@ -216,5 +224,5 @@ Euclid2D.Core grows in increments, each shipped with full tests (validation, deg
 2. **Remaining shapes (done):** `OrientedRectangle2D`, `Ellipse2D`, `Triangle2D` (with `WindingOrder`), `Capsule2D`, and span-backed `PolygonView2D`.
 3. **Curves and paths (done):** `Arc2D`, `QuadraticBezier2D`, `CubicBezier2D`, and `PathView2D` with `PointAt` / `TangentAt` / `NormalAt`, `Split`, `Bounds`, `Length`, and arc-length reparameterization (SRS §4.3).
 4. **Queries (done):** `Intersection2D` (static partial; one implementation per pair, both argument orders), `IntersectionResult2D` / `Manifold2D`, raycasts, closest-feature solvers, and bounding volumes (minimum enclosing circle).
-5. **Continuous collision:** swept `Circle2D` and `Rectangle2D`.
+5. **Continuous collision (done):** swept `Circle2D` and `Rectangle2D`.
 6. **Tessellation:** `Tessellation2D` span writers for shape and curve sampling (`GetMax…Count` + `Try…`), ear-clipping triangulation, and monotone-chain convex hull.
