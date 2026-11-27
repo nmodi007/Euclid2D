@@ -68,6 +68,12 @@ internal sealed class Palette : IDisposable
     /// <summary>The adapter's default arrowhead, built once and reused for every vector.</summary>
     public SKPath ArrowHead { get; } = SkiaDraw.CreateUnitArrowHeadPath();
 
+    /// <summary>A reusable path builder for <see cref="SkiaPaths"/> (reset before each use).</summary>
+    public SKPathBuilder PathBuilder { get; } = new SKPathBuilder();
+
+    /// <summary>Scratch storage for <see cref="SkiaDraw.DrawWorldPath"/>.</summary>
+    public SKPath ScratchPath { get; } = new SKPath();
+
     public void Dispose()
     {
         Stroke.Dispose();
@@ -79,5 +85,7 @@ internal sealed class Palette : IDisposable
         TitleFont.Dispose();
         CaptionFont.Dispose();
         ArrowHead.Dispose();
+        PathBuilder.Dispose();
+        ScratchPath.Dispose();
     }
 }

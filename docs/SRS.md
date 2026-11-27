@@ -36,8 +36,8 @@
     * `Rectangle2D` <-> `SKRect`
     * `Matrix2D` <-> `SKMatrix`
 * **Canvas & Path Drawing Helpers:**
-    * Provide extension methods to draw or append core geometric primitives onto an `SKCanvas` or `SKPath` (e.g., drawing `LineSegment2D`, `Ray2D` clipped to bounds, `Circle2D`, `Ellipse2D`, `Rectangle2D`, `OrientedRectangle2D`, `Triangle2D`, `Capsule2D`, and `PolygonView2D` / `ReadOnlySpan<Point2D>`).
-    * Reuse `Span<Point2D>` / `ReadOnlySpan<SKPoint>` buffers where possible during tessellation and path construction to minimize heap allocations during frame rendering.
+    * Provide extension methods to draw or append core geometric primitives onto an `SKCanvas` or `SKPath` (e.g., drawing `LineSegment2D`, `Ray2D` clipped to bounds, `Circle2D`, `Ellipse2D`, `Rectangle2D`, `OrientedRectangle2D`, `Triangle2D`, `Capsule2D`, and `PolygonView2D` / `ReadOnlySpan<Point2D>`). Implemented as `SkiaDraw` (immediate, allocation-free drawing with pixel-sized strokes, view culling, and `DrawWorldPath` for world-space paths) and `SkiaPaths` (appending shapes, arcs, Béziers, `PathView2D`, polygons, and `Tessellation2D` triangle lists to a caller-owned `SKPathBuilder`, since SkiaSharp 4 makes `SKPath` mutation obsolete).
+    * Reuse `Span<Point2D>` / `ReadOnlySpan<SKPoint>` buffers where possible during tessellation and path construction to minimize heap allocations during frame rendering. `SkiaConversions.AsSKPoints` reinterprets a `ReadOnlySpan<Point2D>` as `ReadOnlySpan<SKPoint>` without copying.
 * **Coordinate & Winding Awareness:**
     * Document SkiaSharp coordinate conventions clearly in XML comments (such as top-left origin `(0, 0)` with `+Y` downward on `SKCanvas`, and clockwise vs. counter-clockwise path direction semantics when building `SKPath` objects for hit-testing or clipping).
     * Support converting SkiaSharp `SKPath` contour/point data into span-backed views or buffers for simulation, spatial queries, and collision checks without mutating the source `SKPath`.

@@ -149,4 +149,24 @@ public class SkiaConversionsTests
 
         Assert.Equal("matrix", Assert.Throws<ArgumentException>(() => perspective.ToMatrix2D()).ParamName);
     }
+
+    // ---- Point spans ----
+
+    [Fact]
+    public void AsSKPoints_IsAZeroCopyViewWithoutFlip()
+    {
+        Assert.Equal(System.Runtime.CompilerServices.Unsafe.SizeOf<Point2D>(), System.Runtime.CompilerServices.Unsafe.SizeOf<SKPoint>());
+
+        Point2D[] points = [new(1.5f, -2f), new(0f, 3.25f), new(-7f, 8f)];
+        ReadOnlySpan<SKPoint> view = ((ReadOnlySpan<Point2D>)points).AsSKPoints();
+
+        Assert.Equal(3, view.Length);
+        Assert.Equal(new SKPoint(1.5f, -2f), view[0]);
+        Assert.Equal(new SKPoint(-7f, 8f), view[2]);
+
+        // It aliases the same memory.
+        points[1] = new Point2D(4f, 5f);
+        Assert.Equal(new SKPoint(4f, 5f), view[1]);
+        Assert.True(((ReadOnlySpan<Point2D>)[]).AsSKPoints().IsEmpty);
+    }
 }

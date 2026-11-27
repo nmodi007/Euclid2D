@@ -415,4 +415,52 @@ public class SkiaViewportTests
         viewport.TryClipToVisible(segment, 2f, out LineSegment2D c);
         return total + a.End.X + b.End.Y + c.End.X;
     }
+
+    // ---- Rectangle2D integration ----
+
+    [Fact]
+    public void VisibleBounds_MatchesVisibleCorners()
+    {
+        var viewport = new SkiaViewport(200f, 100f, 10f, new Point2D(3f, -1f));
+
+        Rectangle2D bounds = viewport.VisibleBounds;
+
+        Assert.Equal(viewport.VisibleMin, bounds.Min);
+        Assert.Equal(viewport.VisibleMax, bounds.Max);
+        Assert.Equal(20f, bounds.Width, 1e-4f);
+        Assert.Equal(10f, bounds.Height, 1e-4f);
+        Assert.Equal(new Point2D(3f, -1f), bounds.Center);
+    }
+
+    [Fact]
+    public void IsVisible_TestsOverlapWithMargin()
+    {
+        var viewport = new SkiaViewport(100f, 100f, 10f, Point2D.Origin);   // visible ±5
+
+        Assert.True(viewport.IsVisible(new Rectangle2D(-1f, -1f, 2f, 2f)));
+        Assert.True(viewport.IsVisible(new Rectangle2D(4f, 4f, 10f, 10f)));     // partly visible
+        Assert.True(viewport.IsVisible(new Rectangle2D(5f, 0f, 1f, 1f)));       // touching the edge
+        Assert.False(viewport.IsVisible(new Rectangle2D(5.2f, 0f, 1f, 1f)));
+        Assert.True(viewport.IsVisible(new Rectangle2D(5.2f, 0f, 1f, 1f), marginPixels: 3f)); // 0.3 world units
+        Assert.True(viewport.IsVisible(new Rectangle2D(-20f, -20f, 40f, 40f)));  // contains the view
+
+        Assert.Equal("marginPixels", Assert.Throws<ArgumentOutOfRangeException>(() => viewport.IsVisible(default, -1f)).ParamName);
+        Assert.Equal("marginPixels", Assert.Throws<ArgumentException>(() => viewport.IsVisible(default, float.NaN)).ParamName);
+    }
+
+    [Fact]
+    public void FromWorldBounds_Rectangle_FitsAndCenters()
+    {
+        var bounds = new Rectangle2D(new Point2D(-2f, 0f), new Point2D(6f, 2f));
+
+        SkiaViewport viewport = SkiaViewport.FromWorldBounds(400f, 300f, bounds, paddingPixels: 20f);
+
+        Assert.Equal(new Point2D(2f, 1f), viewport.Center);
+        Assert.Equal(45f, viewport.PixelsPerUnit, 1e-4f);   // min(360 / 8, 260 / 2)
+        Assert.True(viewport.VisibleBounds.Contains(bounds));
+        Assert.Equal(SkiaViewport.FromWorldBounds(400f, 300f, bounds.Min, bounds.Max, 20f), viewport);
+
+        Assert.Equal("bounds", Assert.Throws<ArgumentOutOfRangeException>(
+            () => SkiaViewport.FromWorldBounds(400f, 300f, new Rectangle2D(0f, 0f, 0f, 1f))).ParamName);
+    }
 }

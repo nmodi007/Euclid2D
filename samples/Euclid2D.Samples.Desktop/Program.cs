@@ -40,6 +40,7 @@ internal static class Program
             new CrossPerpendicularSample(),
             new RotationReflectionSample(),
             new LinesRaysSegmentsSample(),
+            new ShapesCurvesTessellationSample(),
         };
 
         Console.WriteLine("Euclid2D Desktop Samples");

@@ -98,21 +98,72 @@ internal sealed class SampleContext
     /// Draws a circular arc around <paramref name="center"/>. Angles are radians,
     /// counter-clockwise from +x; a positive sweep runs counter-clockwise.
     /// </summary>
-    /// <remarks>
-    /// Core has no arc type yet, so the arc is built from Core math: points from
-    /// <see cref="Vector2D.FromAngle"/> joined by short segments.
-    /// </remarks>
+    /// <remarks>Draws a Core <see cref="Arc2D"/> with <see cref="SkiaDraw.DrawArc"/>.</remarks>
     public void Arc(Point2D center, float radius, float startRadians, float sweepRadians, SKColor color, float width = 2f)
     {
-        int steps = Math.Max(8, (int)MathF.Ceiling(MathF.Abs(sweepRadians) / (MathF.PI / 48f)));
-        Point2D previous = center + Vector2D.FromAngle(startRadians) * radius;
-        for (int i = 1; i <= steps; i++)
+        SkiaDraw.DrawArc(Canvas, _viewport, new Arc2D(center, radius, startRadians, sweepRadians), PrepareStroke(color, width, dashed: false));
+    }
+
+    /// <summary>Fills (translucent) and outlines a Core shape with the shape-drawing helpers.</summary>
+    public void Shape(in Rectangle2D rectangle, SKColor color, float width = 2f)
+    {
+        SkiaDraw.DrawRectangle(Canvas, _viewport, rectangle, PrepareFill(color));
+        SkiaDraw.DrawRectangle(Canvas, _viewport, rectangle, PrepareStroke(color, width, dashed: false));
+    }
+
+    /// <inheritdoc cref="Shape(in Rectangle2D, SKColor, float)"/>
+    public void Shape(in OrientedRectangle2D rectangle, SKColor color, float width = 2f)
+    {
+        SkiaDraw.DrawOrientedRectangle(Canvas, _viewport, rectangle, PrepareFill(color));
+        SkiaDraw.DrawOrientedRectangle(Canvas, _viewport, rectangle, PrepareStroke(color, width, dashed: false));
+    }
+
+    /// <inheritdoc cref="Shape(in Rectangle2D, SKColor, float)"/>
+    public void Shape(Circle2D circle, SKColor color, float width = 2f)
+    {
+        SkiaDraw.DrawCircle(Canvas, _viewport, circle, PrepareFill(color));
+        SkiaDraw.DrawCircle(Canvas, _viewport, circle, PrepareStroke(color, width, dashed: false));
+    }
+
+    /// <inheritdoc cref="Shape(in Rectangle2D, SKColor, float)"/>
+    public void Shape(in Ellipse2D ellipse, SKColor color, float width = 2f)
+    {
+        SkiaDraw.DrawEllipse(Canvas, _viewport, ellipse, PrepareFill(color));
+        SkiaDraw.DrawEllipse(Canvas, _viewport, ellipse, PrepareStroke(color, width, dashed: false));
+    }
+
+    /// <inheritdoc cref="Shape(in Rectangle2D, SKColor, float)"/>
+    public void Shape(in Capsule2D capsule, SKColor color, float width = 2f)
+    {
+        SkiaDraw.DrawCapsule(Canvas, _viewport, capsule, PrepareFill(color));
+        SkiaDraw.DrawCapsule(Canvas, _viewport, capsule, PrepareStroke(color, width, dashed: false));
+    }
+
+    /// <summary>
+    /// Builds a world-space path with <see cref="SkiaPaths"/> (through <paramref name="add"/>), then
+    /// fills and/or strokes it with <see cref="SkiaDraw.DrawWorldPath"/>.
+    /// </summary>
+    public void WorldPath(Action<SKPathBuilder> add, SKColor? fill, SKColor? stroke, float width = 2f, bool dashed = false)
+    {
+        SKPathBuilder builder = Palette.PathBuilder;
+        builder.Reset();
+        add(builder);
+        using SKPath path = builder.Detach();
+        if (fill is SKColor f)
         {
-            float angle = startRadians + sweepRadians * i / steps;
-            Point2D next = center + Vector2D.FromAngle(angle) * radius;
-            Segment(previous, next, color, width);
-            previous = next;
+            SkiaDraw.DrawWorldPath(Canvas, _viewport, path, Palette.ScratchPath, PrepareFill(f));
         }
+
+        if (stroke is SKColor s)
+        {
+            SkiaDraw.DrawWorldPath(Canvas, _viewport, path, Palette.ScratchPath, PrepareStroke(s, width, dashed));
+        }
+    }
+
+    /// <summary>Strokes a polyline (for example, <see cref="Tessellation2D"/> output).</summary>
+    public void Polyline(ReadOnlySpan<Point2D> points, bool closed, SKColor color, float width = 2f)
+    {
+        SkiaDraw.DrawPolyline(Canvas, _viewport, points, closed, PrepareStroke(color, width, dashed: false));
     }
 
     /// <summary>Draws upright text anchored at a world point.</summary>
@@ -126,9 +177,8 @@ internal sealed class SampleContext
     }
 
     /// <summary>
-    /// Fills a polygon given in world coordinates with a translucent color. Fills have no stroke
-    /// width, so the world-space path can go straight to SkiaSharp through
-    /// <see cref="SkiaConversions"/>.
+    /// Fills a polygon given in world coordinates with a translucent color, through
+    /// <see cref="SkiaPaths.AddPolygon(SKPathBuilder, ReadOnlySpan{Point2D}, bool)"/>.
     /// </summary>
     public void FillPolygon(SKColor color, params Point2D[] vertices)
     {
@@ -137,17 +187,17 @@ internal sealed class SampleContext
             return;
         }
 
-        using var builder = new SKPathBuilder();
-        builder.MoveTo(vertices[0].ToSKPoint());
-        for (int i = 1; i < vertices.Length; i++)
-        {
-            builder.LineTo(vertices[i].ToSKPoint());
-        }
-
-        builder.Close();
+        SKPathBuilder builder = Palette.PathBuilder;
+        builder.Reset();
+        SkiaPaths.AddPolygon(builder, vertices, close: true);
         using SKPath path = builder.Detach();
-        Palette.Fill.Color = color;
-        Canvas.DrawPath(path, Palette.Fill);
+        SkiaDraw.DrawWorldPath(Canvas, _viewport, path, Palette.ScratchPath, PrepareFill(color));
+    }
+
+    private SKPaint PrepareFill(SKColor color)
+    {
+        Palette.Fill.Color = color.WithAlpha((byte)Math.Min((int)color.Alpha, 40));
+        return Palette.Fill;
     }
 
     private SKPaint PrepareStroke(SKColor color, float width, bool dashed)

@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using Euclid2D.Core;
 using SkiaSharp;
 
@@ -6,7 +7,7 @@ namespace Euclid2D.SkiaSharp;
 
 /// <summary>
 /// Conversions between Euclid2D Core values and SkiaSharp's <see cref="SKPoint"/>,
-/// <see cref="SKRect"/>, and <see cref="SKMatrix"/>.
+/// <see cref="SKRect"/>, and <see cref="SKMatrix"/>, plus a zero-copy view of point spans.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -127,6 +128,21 @@ public static class SkiaConversions
             matrix.ScaleX, matrix.SkewX, matrix.TransX,
             matrix.SkewY, matrix.ScaleY, matrix.TransY);
     }
+
+    /// <summary>
+    /// Reinterprets a span of points as <see cref="SKPoint"/>s without copying (no y-flip), for
+    /// passing Core point buffers (for example <see cref="Tessellation2D"/> output) straight to
+    /// SkiaSharp APIs such as <c>SKPathBuilder.AddPoly</c>.
+    /// </summary>
+    /// <remarks>
+    /// Valid because both types are two sequential <see cref="float"/> fields (x, then y) with the
+    /// same size; the returned span aliases <paramref name="points"/>. Allocates nothing.
+    /// </remarks>
+    /// <param name="points">The points, in y-up world coordinates.</param>
+    /// <returns>The same memory viewed as <see cref="SKPoint"/>s.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static ReadOnlySpan<SKPoint> AsSKPoints(this ReadOnlySpan<Point2D> points) =>
+        MemoryMarshal.Cast<Point2D, SKPoint>(points);
 
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static void ThrowPerspective() =>

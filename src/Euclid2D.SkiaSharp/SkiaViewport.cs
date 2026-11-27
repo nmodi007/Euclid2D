@@ -136,6 +136,35 @@ public readonly record struct SkiaViewport
     }
 
     /// <summary>
+    /// Creates a viewport that fits the world rectangle <paramref name="bounds"/> into the canvas,
+    /// keeping the aspect ratio (uniform zoom) and centering it, with optional padding in pixels.
+    /// </summary>
+    /// <param name="canvasWidth">The canvas width in pixels. Must be finite and positive.</param>
+    /// <param name="canvasHeight">The canvas height in pixels. Must be finite and positive.</param>
+    /// <param name="bounds">The world region to show (y-up). Must be valid and have positive width and height.</param>
+    /// <param name="paddingPixels">Empty space to leave on every side, in pixels. Must be finite and non-negative.</param>
+    /// <returns>A viewport in which all of <paramref name="bounds"/> is visible.</returns>
+    /// <exception cref="ArgumentException">An argument is NaN or infinite, or <paramref name="bounds"/> is not valid.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// The canvas size is not positive, <paramref name="bounds"/> has zero width or height, or the
+    /// padding is negative or leaves no room.
+    /// </exception>
+    public static SkiaViewport FromWorldBounds(float canvasWidth, float canvasHeight, in Rectangle2D bounds, float paddingPixels = 0f)
+    {
+        if (!bounds.IsValid)
+        {
+            ThrowInvalidArgument(nameof(bounds));
+        }
+
+        if (!(bounds.Width > 0f && bounds.Height > 0f))
+        {
+            ThrowOutOfRange(nameof(bounds), "Bounds must have positive width and height.");
+        }
+
+        return FromWorldBounds(canvasWidth, canvasHeight, bounds.Min, bounds.Max, paddingPixels);
+    }
+
+    /// <summary>
     /// <see langword="true"/> if every field is finite and the canvas size and zoom are positive.
     /// </summary>
     /// <remarks>Viewports built with the public constructor are always valid; <c>default</c> is not.</remarks>
@@ -175,6 +204,44 @@ public readonly record struct SkiaViewport
         get => new Point2D(
             Center.X + 0.5f * CanvasWidth / PixelsPerUnit,
             Center.Y + 0.5f * CanvasHeight / PixelsPerUnit);
+    }
+
+    /// <summary>
+    /// The world rectangle (y-up) visible on the canvas, from <see cref="VisibleMin"/> to
+    /// <see cref="VisibleMax"/>.
+    /// </summary>
+    public Rectangle2D VisibleBounds
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => new Rectangle2D(VisibleMin, VisibleMax);
+    }
+
+    /// <summary>
+    /// Returns <see langword="true"/> if the world rectangle <paramref name="bounds"/> overlaps the
+    /// visible area expanded by <paramref name="marginPixels"/> on every side. Use it to skip
+    /// drawing off-screen shapes (pass a shape's <c>Bounds</c> and its stroke width as the margin).
+    /// </summary>
+    /// <param name="bounds">The world-space bounds to test.</param>
+    /// <param name="marginPixels">Extra margin in pixels (for example, stroke width and antialiasing). Must be finite and non-negative.</param>
+    /// <returns><see langword="true"/> if any part of <paramref name="bounds"/> may be visible; touching counts.</returns>
+    /// <exception cref="ArgumentException"><paramref name="marginPixels"/> is NaN or infinite.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="marginPixels"/> is negative.</exception>
+    public bool IsVisible(in Rectangle2D bounds, float marginPixels = 0f)
+    {
+        if (!float.IsFinite(marginPixels))
+        {
+            ThrowNotFinite(nameof(marginPixels));
+        }
+
+        if (marginPixels < 0f)
+        {
+            ThrowOutOfRange(nameof(marginPixels), "Margin must not be negative.");
+        }
+
+        float halfWidth = (0.5f * CanvasWidth + marginPixels) / PixelsPerUnit;
+        float halfHeight = (0.5f * CanvasHeight + marginPixels) / PixelsPerUnit;
+        return bounds.Min.X <= Center.X + halfWidth && bounds.Max.X >= Center.X - halfWidth
+            && bounds.Min.Y <= Center.Y + halfHeight && bounds.Max.Y >= Center.Y - halfHeight;
     }
 
     /// <summary>

@@ -114,17 +114,24 @@ Option A was chosen because it keeps all geometry and angle conversion in one tr
 
 ### Shape mapping
 
-| Core | SkiaSharp |
-|---|---|
-| Point / vector | `SKPoint` |
-| Segment | `DrawLine`, or `SKPath` move/line |
-| Axis-aligned rectangle | `SKRect` built from the min and max corners (under Option B, the flipped y values swap which edge is top, so the adapter re-orders them) |
-| Circle | `DrawCircle` or `SKPath.AddCircle` |
-| Ellipse | `SKPath.AddOval`, then transformed by a rotation for the ellipse's angle |
-| Arc | `SKPath.AddArc` / `ArcTo`, with degree conversion |
-| Polygon | `SKPath` with `Close()` |
+| Core | Immediate drawing (`SkiaDraw`, allocation-free) | Path building (`SkiaPaths`, into an `SKPathBuilder`) |
+|---|---|---|
+| Point / vector | `SKPoint` (`ToSKPoint`, zero-copy `AsSKPoints` for spans); `DrawPoint`, `DrawVector` | — |
+| Line / ray / segment | `DrawLine`, `DrawRay`, `DrawSegment` (clipped to the view) | `AddLineSegment` |
+| `Rectangle2D` | `DrawRectangle` (`SKRect` via `ToSKRect`) | `AddRectangle` |
+| `OrientedRectangle2D` | `DrawOrientedRectangle` (rotate, then `DrawRect`) | `AddOrientedRectangle` |
+| `Circle2D` | `DrawCircle` | `AddCircle` |
+| `Ellipse2D` | `DrawEllipse` (rotate, then `DrawOval`) | `AddEllipse` (four cubics mapped through the axes) |
+| `Capsule2D` | `DrawCapsule` (rotate, then `DrawRoundRect`) | `AddCapsule` (two half-circle `ArcTo`s) |
+| `Arc2D` | `DrawArc` (radians → degrees, same sign) | `AddArc` (one cubic per quarter turn; multi-turn exact) |
+| `Triangle2D`, `PolygonView2D`, point spans | `DrawPolyline` (stroke) | `AddTriangle`, `AddPolygon` (fill) |
+| `QuadraticBezier2D`, `CubicBezier2D`, `PathView2D` | `DrawPolyline` of `Tessellation2D` samples | `AddQuadraticBezier`, `AddCubicBezier`, `AddPath` (exact) |
+| `Tessellation2D` output | `DrawPolyline` (outlines, hulls) | `AddPolygon`, `AddTriangles` (index lists) |
+| `Matrix2D` | `ToSKMatrix` / `ToMatrix2D` (column vectors, copied directly) | — |
 
-### Implementation (Phase 1)
+Paths built with `SkiaPaths` are in world coordinates; draw them with `SkiaDraw.DrawWorldPath`, which keeps strokes in pixels.
+
+### Implementation
 
 All types live in the namespace `Euclid2D.SkiaSharp`.
 
@@ -133,7 +140,8 @@ All types live in the namespace `Euclid2D.SkiaSharp`.
 | `SkiaConversions` | Extension methods: `Point2D` / `Vector2D` ↔ `SKPoint`, `Rectangle2D` ↔ `SKRect` (`Min` → `Left`/`Top`, `Max` → `Right`/`Bottom`; unsorted `SKRect`s are ordered), and `Matrix2D` ↔ `SKMatrix` (both column-vector, so elements copy directly; an `SKMatrix` with perspective throws). Components are copied unchanged (no y-flip), because the canvas transform does the flip. |
 | `SkiaViewport` | `readonly record struct` (20 bytes, passed `in`): canvas size in pixels, zoom (`PixelsPerUnit`), and pan (`Center`, the world point at the canvas center). Produces `WorldToScreenMatrix` / `ScreenToWorldMatrix`, maps points and vectors both ways (`WorldToScreen`, `ScreenToWorld`), reports the visible world bounds (`VisibleMin` / `VisibleMax`), and clips lines, rays, and segments to the visible area (`TryClipToVisible`). `FromWorldBounds` fits a world rectangle into the canvas. |
 | `SkiaWorldScope` | `readonly ref struct` returned by `SkiaWorldScope.Push(canvas, viewport)`. Saves the canvas, concatenates the world transform onto whatever matrix is already there (such as a device-pixel-ratio scale), and restores to the saved count on `Dispose`. Used with `using`; allocates nothing. |
-| `SkiaDraw` | Static draw helpers, called inside a `SkiaWorldScope`: `DrawSegment`, `DrawLine` and `DrawRay` (clipped to the visible area), `DrawPoint` (circular marker), `DrawVector` (arrow), and `DrawTextUpright` (string and `SKTextBlob` overloads). |
+| `SkiaDraw` | Static draw helpers, called inside a `SkiaWorldScope`: `DrawSegment`, `DrawLine` and `DrawRay` (clipped to the visible area), `DrawPoint` (circular marker), `DrawVector` (arrow), `DrawTextUpright` (string and `SKTextBlob` overloads); the Core shapes `DrawRectangle`, `DrawOrientedRectangle`, `DrawCircle`, `DrawEllipse`, `DrawCapsule`, `DrawArc`; `DrawPolyline` for point spans (such as `Tessellation2D` output); and `DrawWorldPath` for world-space `SKPath`s. |
+| `SkiaPaths` | Appends Core shapes, curves, `PathView2D` paths, polygons, and `Tessellation2D` triangle lists to a caller-owned `SKPathBuilder` in world coordinates, for fills, clip paths, and hit testing. |
 
 **Pixel sizes.** Stroke widths, marker radii, arrowhead sizes, font sizes, and text offsets are in screen pixels and do not change with zoom. Each helper saves the canvas, translates to a world anchor point, and scales by `1 / PixelsPerUnit`, so it draws in a local y-up frame where one unit is one pixel; the caller's `SKPaint.StrokeWidth` (and dash intervals) are therefore pixels, and the paint is never modified. Anchoring at a world point also keeps the drawing coordinates small. `StrokeWidth = 0` is a one-pixel hairline. Shaft lengths and positions still scale with zoom.
 
@@ -141,11 +149,15 @@ All types live in the namespace `Euclid2D.SkiaSharp`.
 
 **Arrowheads.** In SkiaSharp 4, `SKPath` is immutable underneath and its `MoveTo` / `LineTo` / `Close` are obsolete, so rebuilding an arrowhead path every frame would be both deprecated and wasteful. Instead, `SkiaDraw.CreateUnitArrowHeadPath()` builds a unit arrowhead once (tip at the origin pointing +x, base at x = −1, width from y = −0.5 to 0.5), the caller keeps it, and `DrawVector` places it with translate / rotate / scale. Custom arrowheads drawn in the same unit frame can be passed instead. The shaft stops at the arrowhead's base.
 
-**Allocation.** Helpers take caller-owned `SKPaint`, `SKPath`, `SKFont`, and `SKTextBlob` objects, never modify them, and allocate nothing per call (except the string text overload noted above). Tests check this with `GC.GetAllocatedBytesForCurrentThread()`.
+**Allocation.** Helpers take caller-owned `SKPaint`, `SKPath`, `SKPathBuilder`, `SKFont`, and `SKTextBlob` objects, never modify paints, and allocate nothing per call (except the string text overload noted above). Shapes Skia can draw natively (rectangles, round shapes, arcs, polylines) go straight to the canvas in a pixel-unit local frame. Everything else goes through `SkiaPaths` into a builder; producing the `SKPath` (`Detach`/`Snapshot`) creates one path object, so build static geometry once and redraw it every frame with `DrawWorldPath`, which transforms into a caller-owned scratch path and allocates nothing. Tests check all of this with `GC.GetAllocatedBytesForCurrentThread()`.
+
+**Paths in SkiaSharp 4.** `SKPath`'s mutating methods (`MoveTo`, `LineTo`, `AddPoly`, `Rewind`, …) are obsolete, and `DrawPoints`/`DrawVertices` take only exact-size arrays. The adapter therefore builds through `SKPathBuilder` and strokes point spans as individual lines (`DrawPolyline`; use round caps for smooth corners on wide strokes).
+
+**Winding.** `SkiaPaths` adds closed outlines counter-clockwise in the y-up world (positive signed area), which SkiaSharp calls `SKPathDirection.Clockwise` because its names assume a y-down canvas. Polygons keep their given order; triangles are made counter-clockwise.
 
 **Clipping.** `DrawLine` and `DrawRay` clip to the visible area expanded by the stroke width plus 2 px (Liang–Barsky against a closed rectangle), so infinite geometry becomes a finite stroke and off-screen geometry costs nothing. `DrawSegment` clips the same way.
 
-**Visible bounds.** `SkiaViewport` reports `VisibleMin` and `VisibleMax` as two points for now. Now that `Rectangle2D` exists, a `VisibleBounds` property returning it is planned to join them.
+**Visible bounds and culling.** `SkiaViewport.VisibleBounds` returns the visible world `Rectangle2D` (also available as `VisibleMin` / `VisibleMax`), `IsVisible(in Rectangle2D, marginPixels)` tests a shape's bounds against it, and `FromWorldBounds` accepts a `Rectangle2D`. Every shape helper culls with its shape's `Bounds` plus the stroke width, so off-screen shapes cost no native calls.
 
 **Native assets.** The `SkiaSharp` package ships Windows and macOS natives only. Executables that run on Linux (tests, samples) also reference `SkiaSharp.NativeAssets.Linux`; the `Euclid2D.SkiaSharp` library does not, so applications choose their own native package.
 
