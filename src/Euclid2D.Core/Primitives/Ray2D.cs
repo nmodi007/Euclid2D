@@ -280,8 +280,6 @@ public readonly record struct Ray2D
     public override string ToString() =>
         string.Format(CultureInfo.InvariantCulture, "Ray2D {{ Origin = {0}, Direction = {1} }}", Origin, Direction);
 
-    // ---- Operators ----
-
     // ---- Throw helpers ----
 
     [MethodImpl(MethodImplOptions.NoInlining)]

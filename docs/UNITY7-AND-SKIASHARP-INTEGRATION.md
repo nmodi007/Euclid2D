@@ -130,7 +130,7 @@ All types live in the namespace `Euclid2D.SkiaSharp`.
 
 | Type | Role |
 |---|---|
-| `SkiaConversions` | `Point2D` / `Vector2D` ↔ `SKPoint` extension methods. Components are copied unchanged (no y-flip), because the canvas transform does the flip. |
+| `SkiaConversions` | Extension methods: `Point2D` / `Vector2D` ↔ `SKPoint`, `Rectangle2D` ↔ `SKRect` (`Min` → `Left`/`Top`, `Max` → `Right`/`Bottom`; unsorted `SKRect`s are ordered), and `Matrix2D` ↔ `SKMatrix` (both column-vector, so elements copy directly; an `SKMatrix` with perspective throws). Components are copied unchanged (no y-flip), because the canvas transform does the flip. |
 | `SkiaViewport` | `readonly record struct` (20 bytes, passed `in`): canvas size in pixels, zoom (`PixelsPerUnit`), and pan (`Center`, the world point at the canvas center). Produces `WorldToScreenMatrix` / `ScreenToWorldMatrix`, maps points and vectors both ways (`WorldToScreen`, `ScreenToWorld`), reports the visible world bounds (`VisibleMin` / `VisibleMax`), and clips lines, rays, and segments to the visible area (`TryClipToVisible`). `FromWorldBounds` fits a world rectangle into the canvas. |
 | `SkiaWorldScope` | `readonly ref struct` returned by `SkiaWorldScope.Push(canvas, viewport)`. Saves the canvas, concatenates the world transform onto whatever matrix is already there (such as a device-pixel-ratio scale), and restores to the saved count on `Dispose`. Used with `using`; allocates nothing. |
 | `SkiaDraw` | Static draw helpers, called inside a `SkiaWorldScope`: `DrawSegment`, `DrawLine` and `DrawRay` (clipped to the visible area), `DrawPoint` (circular marker), `DrawVector` (arrow), and `DrawTextUpright` (string and `SKTextBlob` overloads). |
@@ -145,7 +145,7 @@ All types live in the namespace `Euclid2D.SkiaSharp`.
 
 **Clipping.** `DrawLine` and `DrawRay` clip to the visible area expanded by the stroke width plus 2 px (Liang–Barsky against a closed rectangle), so infinite geometry becomes a finite stroke and off-screen geometry costs nothing. `DrawSegment` clips the same way.
 
-**Visible bounds.** `SkiaViewport` reports `VisibleMin` and `VisibleMax` as two points for now. When `Rectangle2D` is added, a `VisibleBounds` property returning it will join them.
+**Visible bounds.** `SkiaViewport` reports `VisibleMin` and `VisibleMax` as two points for now. Now that `Rectangle2D` exists, a `VisibleBounds` property returning it is planned to join them.
 
 **Native assets.** The `SkiaSharp` package ships Windows and macOS natives only. Executables that run on Linux (tests, samples) also reference `SkiaSharp.NativeAssets.Linux`; the `Euclid2D.SkiaSharp` library does not, so applications choose their own native package.
 

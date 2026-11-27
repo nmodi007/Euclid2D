@@ -11,7 +11,7 @@ namespace Euclid2D.Core;
 /// <c>docs/COORDINATE-AND-WINDING-CONVENTIONS.md</c> for how the tolerance is applied
 /// to different kinds of comparisons.
 /// </remarks>
-public static class Math2D
+public static partial class Math2D
 {
     /// <summary>
     /// The default tolerance (1e-5) used by approximate comparisons in length units.

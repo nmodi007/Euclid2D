@@ -188,6 +188,30 @@ public class LineSegment2DTests
         Assert.Equal(5f, s.DistanceTo(new Point2D(5f, 7f)), Precision);
     }
 
+    // ---- Bounds ----
+
+    [Fact]
+    public void Bounds_SpansEndpoints_IndependentOfDirection()
+    {
+        var s = new LineSegment2D(new Point2D(3f, -1f), new Point2D(-2f, 4f));
+        var expected = new Rectangle2D(new Point2D(-2f, -1f), new Point2D(3f, 4f));
+
+        Assert.Equal(expected, s.Bounds);
+        Assert.Equal(expected, s.Reverse().Bounds);
+        Assert.True(s.Bounds.Contains(s.Midpoint));
+    }
+
+    [Fact]
+    public void Bounds_AxisAlignedAndDegenerateSegments()
+    {
+        Rectangle2D horizontal = new LineSegment2D(new Point2D(0f, 2f), new Point2D(5f, 2f)).Bounds;
+        Assert.Equal(0f, horizontal.Height);
+        Assert.Equal(5f, horizontal.Width);
+
+        var p = new Point2D(1f, 1f);
+        Assert.Equal(new Rectangle2D(p, p), new LineSegment2D(p, p).Bounds);
+    }
+
     // ---- Conversions ----
 
     [Fact]

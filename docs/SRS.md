@@ -3,7 +3,7 @@
 
 ### 1. Project Overview & Goals
 * **Purpose:** A high-performance, zero-allocation, thread-safe 2D geometry and mathematics library written exclusively in pure C#.
-* **Target Domains:** 2D rendering/drawing pipelines (including **SkiaSharp** canvas/path/geometry workflows), physics simulations, spatial partitioning, collision detection, and game engines (specifically targeting **Unity 7** on CoreCLR).
+* **Target Domains:** 2D rendering/drawing pipelines (including **SkiaSharp** canvas/path/geometry workflows), physics simulations, spatial partitioning, collision detection, Manim-style animation timelines and scene layout (parametric curves, easing, affine transforms), and game engines (specifically targeting **Unity 7** on CoreCLR).
 * **Constraints:**
     * **Language Version & Target Framework:** **C# 14.0** (`<LangVersion>14.0</LangVersion>`) on **.NET 10** (`net10.0`), set once in the root `Directory.Build.props`.
     * **Dependencies:** Zero third-party or external dependencies. Relies strictly on standard .NET Base Class Library (BCL) primitives (`System`, `System.Numerics`, `System.Runtime.CompilerServices`, `System.Runtime.InteropServices`).
@@ -49,7 +49,9 @@
 #### 3.1 Scalar Math & Floating-Point Precision (`Math2D`)
 * **Precision:** All Core types and operations use `float` (`Single`) for Unity and SkiaSharp alignment. No `double` overloads are provided.
 * **Epsilon Comparisons:** The default tolerance is `1e-5f`, exposed as a named constant, with overloads accepting a caller-supplied tolerance. Length-based comparisons use the tolerance directly; collinearity, parallelism, and zero-area tests scale it by the operands' size, as specified in `COORDINATE-AND-WINDING-CONVENTIONS.md`.
-* **Core Utilities:** Fast clamping, linear interpolation (`Lerp`, `InverseLerp`, `SmoothStep`), angle normalization (`WrapAngle`, `DegreesToRadians`, `RadiansToDegrees`), and deterministic trigonometry helpers.
+* **Core Utilities:** Constants (`Pi`, `Tau`, `HalfPi`, degree/radian factors); clamping (`Clamp`, `Clamp01`); interpolation (`Lerp`, `InverseLerp`, `Remap`, `SmoothStep`, `SmootherStep`); angle helpers (`DegreesToRadians`, `RadiansToDegrees`, `WrapAngle` into (−π, π], `WrapAnglePositive` into [0, 2π), `DeltaAngle`, `LerpAngle` along the shortest arc); and scalar `ApproximatelyEquals` / `IsNearlyZero`.
+* **Scalar NaN Policy:** Pure scalar helpers behave like `MathF`: NaN and infinity in value arguments propagate rather than throw. Structural arguments are validated (`Clamp` throws `ArgumentException` when `min > max`; tolerances throw `ArgumentOutOfRangeException`).
+* **Easing (`Easing`):** Static rate functions for animation timelines that map normalized time `t` (clamped to [0, 1]) to an interpolation parameter, exactly 0 at `t = 0` and 1 at `t = 1`: `Linear`, `SmoothStep`, `SmootherStep`, `Quad`/`Cubic`/`Sine`/`Expo` `In`/`Out`/`InOut`, and `ThereAndBack`. They are plain static methods, so they can be selected through function pointers without allocating.
 
 #### 3.2 Points & Vectors
 * **`Point2D` (`readonly record struct`):**
@@ -67,8 +69,8 @@
 
 #### 3.3 Transformation Matrices
 * **`Matrix2D` (`readonly record struct`):**
-    * 2D affine transformation matrix supporting translation, rotation, uniform/non-uniform scaling, and shearing.
-    * Methods: `CreateTranslation`, `CreateRotation`, `CreateScale`, `CreateTRS` (Translation-Rotation-Scale), `Invert` (with `TryInvert` boolean guard), `Multiply`, `TransformPoint(Point2D)`, `TransformVector(Vector2D)`.
+    * 2D affine transformation matrix supporting translation, rotation, uniform/non-uniform scaling, and shearing. Stored as `M11 M12 M13 / M21 M22 M23` (24 bytes, passed `in`) with the **column-vector** convention `p′ = M · p`; `(M13, M23)` is the translation. This maps one-to-one onto SkiaSharp `SKMatrix` and Unity. `A * B` applies `B` first, then `A`, so `CreateTRS` = `T · R · S`.
+    * Methods: `Identity`, `CreateTranslation`, `CreateRotation` (optionally about a pivot), `CreateScale` (uniform, non-uniform, about a pivot), `CreateShear`, `CreateTRS` (Translation-Rotation-Scale), `Determinant`, `Invert` (with `TryInvert` boolean guard), `Multiply`, `TransformPoint(Point2D)`, `TransformVector(Vector2D)` (ignores translation), `TransformBounds(in Rectangle2D)`. Inversion treats the matrix as singular when a basis column is shorter than the tolerance or `|det| ≤ ε · |col1| · |col2|`.
 
 ---
 
@@ -80,28 +82,36 @@
 * **`LineSegment2D` (`readonly record struct`):** Defined by `Start` (`Point2D`) and `End` (`Point2D`). Properties: `Length`, `LengthSquared`, `Midpoint`, `Direction`, `Normal`. Methods: `ClosestPoint(Point2D)`, `DistanceTo(Point2D)`, `Bounds` (returns `Rectangle2D`).
 
 #### 4.2 Closed 2D Shapes (Structs)
-All closed shapes MUST implement a common `IShape2D` interface. Generic code MUST consume it through constraints (`where T : struct, IShape2D`), which avoids boxing; passing a shape as an `IShape2D`-typed value or parameter boxes it and MUST NOT be used in hot paths. Contract: `Area`, `Perimeter`, `Centroid`, `Bounds` (`Rectangle2D`), `Contains(Point2D)`, and `ClosestPoint(Point2D)`.
+All closed shapes MUST implement a common `IShape2D` interface. Generic code MUST consume it through constraints (`where T : struct, IShape2D`, adding `allows ref struct` to accept `PolygonView2D`), which avoids boxing; passing a shape as an `IShape2D`-typed value or parameter boxes it and MUST NOT be used in hot paths. Contract: `Area`, `Perimeter`, `Centroid`, `Bounds` (`Rectangle2D`), `Contains(Point2D)`, and `ClosestPoint(Point2D)`. Shapes are closed regions (containment includes the boundary) and `ClosestPoint` treats them as solid. Orientation is reported by the `WindingOrder` enum (`Clockwise = -1`, `Collinear = 0`, `CounterClockwise = 1`, equal to the sign of the signed area).
 
 * **`Rectangle2D` (AABB - Axis-Aligned Bounding Box, `readonly record struct`):**
     * Defined by `Min` (`Point2D`) and `Max` (`Point2D`), with convenience constructors for `(x, y, width, height)` and `(center, size)`.
     * Operations: `Width`, `Height`, `Center`, `Size`, `Union`, `Intersect` (overlap region), `Expand`, `Contains(in Rectangle2D)`, `Overlaps(in Rectangle2D)`.
 * **`OrientedRectangle2D` (OBB, `readonly record struct`):**
     * Defined by `Center` (`Point2D`), `HalfExtents` (`Vector2D`), and unit axis `AxisX` (`Vector2D`); `AxisY` and `Rotation` (radians) are computed. Built from an angle with `FromAngle(center, halfExtents, radians)`. See `ARCHITECTURE.md` §5.6.
-    * Operations: `GetCorners` (writes into a caller-provided `Span<Point2D>` of length 4 to avoid heap allocation), `Contains(Point2D)`.
+    * Also `FromRectangle(in Rectangle2D)`. Operations: `Width`, `Height`, `ToLocal` / `FromLocal` (dot products with the axes, no trigonometry), `GetCorners` (counter-clockwise, into a caller-provided `Span<Point2D>` of length 4; throws if shorter), `Contains(Point2D)`, `ClosestPoint(Point2D)`, `Translate`, and `Rotate(radians)` about the center (axis renormalized).
 * **`Circle2D` (`readonly record struct`):**
     * Defined by `Center` (`Point2D`) and `Radius` (`float`).
     * Operations: `Diameter`, `Circumference`, `Area`, `Contains(Point2D)`, `Overlaps(Circle2D)`, `PointAtAngle(float radians)`.
 * **`Ellipse2D` (`readonly record struct`):**
     * Defined by `Center` (`Point2D`), `RadiusX` (`float`), `RadiusY` (`float`), and unit axis `AxisX` (`Vector2D`); `AxisY` and `Rotation` (radians) are computed. Built from an angle with `FromAngle(center, radiusX, radiusY, radians)`. See `ARCHITECTURE.md` §5.6.
-    * Operations: `Area`, `ApproximatePerimeter` (Ramanujan approximation), `Contains(Point2D)`, `PointAtAngle(float radians)`.
+    * Also `FromCircle(Circle2D)`. Radii may be zero (a segment or point ellipse). Operations: `Area`, `Perimeter` (Ramanujan's second approximation; exact for circles, about 0.04% low for a fully flattened ellipse), `ToLocal` / `FromLocal`, `Contains(Point2D)`, `ClosestPoint(Point2D)` (trig-free iterative projection, float-accurate), `PointAtAngle` / `TangentAtAngle` / `NormalAtAngle` (parametric angle; increasing angle runs counter-clockwise; normal points outward), `Translate`, and `Rotate`.
 * **`Triangle2D` (`readonly record struct`):**
     * Defined by vertices `A`, `B`, `C` (`Point2D`).
-    * Properties & Operations: `Area` (signed and unsigned), `WindingOrder` (CW/CCW/Collinear), `Centroid`, `Incenter`, `Circumcircle` (returns `Circle2D`), `BarycentricCoordinates(Point2D)`, `Contains(Point2D)`.
+    * Degenerate (collinear) triangles are valid, using the scale-independent collinearity rule. Properties & Operations: `SignedArea`, `Area`, `WindingOrder`, `IsDegenerate`, `Perimeter`, `Centroid`, `Incenter`, `EdgeAB` / `EdgeBC` / `EdgeCA`, `Circumcircle` (throws `InvalidOperationException` when degenerate) with `TryGetCircumcircle`, `TryGetBarycentricCoordinates(Point2D, out wa, out wb, out wc)` (false when degenerate), `Contains(Point2D)` (either winding), `ClosestPoint(Point2D)`, `GetVertices(Span<Point2D>)` (throws if shorter than 3), `ToCounterClockwise`, `Translate`, and `Transform(in Matrix2D)` (exact: triangles are closed under affine maps).
 * **`Capsule2D` (`readonly record struct`):**
     * Defined by `PointA`, `PointB` (`Point2D`), and `Radius` (`float`). Essential for 2D character controllers and swept-circle simulations.
+    * Coincident end points give a circle; a zero radius gives a segment. Operations: `Segment`, `SegmentLength`, `Area` (`2rL + πr²`), `Perimeter` (`2L + 2πr`), `Centroid`, `Bounds`, `Contains(Point2D)`, `ClosestPoint(Point2D)`, `Translate`.
 * **`PolygonView2D` (`readonly ref struct`):**
     * Operates over `ReadOnlySpan<Point2D>` for zero-allocation queries on arbitrary vertex buffers.
-    * Operations: `SignedArea`, `IsConvex`, `Centroid`, `Contains(Point2D)` (winding number / ray-casting), `Bounds`.
+    * Implements `IShape2D` (a ref struct may implement interfaces; it can never be boxed). The constructor requires at least 3 finite vertices; the polygon closes implicitly. Operations: `Count`, indexer, `GetEdge(int)`, `SignedArea` (shoelace, relative to the first vertex for precision), `Area`, `WindingOrder` (zero-area test scaled by size squared), `Perimeter`, `Centroid` (vertex average for zero-area polygons), `Bounds`, `IsConvex` (consistent turn direction and a total turn of ±2π, so star polygons are rejected), `Contains(Point2D)` (nonzero winding rule, boundary within tolerance included), and `ClosestPoint(Point2D)`. As a ref struct it has no value equality.
+
+#### 4.3 Curves & Paths (Manim-style animation core)
+All curves are parameterized by `t` in [0, 1] (not clamped unless stated) and expose `PointAt(t)`, `TangentAt(t)` (unit derivative direction, `Vector2D.Zero` where the derivative vanishes), `NormalAt(t)` (left normal of the tangent), `Split(t)`, `Bounds`, and `Length` (arc length). Arc-length reparameterization (`PointAtLength(distance)`) gives constant-speed motion along a curve.
+* **`Arc2D` (`readonly record struct`):** Circular arc defined by `Center`, `Radius`, `StartAngle`, and signed `SweepAngle` (radians; positive sweeps counter-clockwise).
+* **`QuadraticBezier2D` (`readonly record struct`):** Control points `P0`, `P1`, `P2`.
+* **`CubicBezier2D` (`readonly record struct`):** Control points `P0`, `P1`, `P2`, `P3`. The building block of animated paths, as in Manim.
+* **`PathView2D` (`readonly ref struct`):** A piecewise cubic Bézier path over a `ReadOnlySpan<Point2D>` of `3n + 1` control points (consecutive segments share endpoints). Provides segment count, global `PointAt(t)` / `TangentAt(t)` with `t` in [0, 1] spread evenly across segments, `Length`, and arc-length lookup through a caller-supplied cumulative-length table (`TryBuildArcLengthTable(Span<float> destination, out int written)`, following §2.2's span conventions).
 
 ---
 
@@ -124,7 +134,7 @@ Provide static, allocation-free boolean overlap tests (`Intersects`) and detaile
 
 #### 5.3 Drawing & Tessellation Utilities (`Tessellation2D`)
 To support rendering pipelines without allocating intermediate arrays, provide `Span<Point2D>` writer methods:
-* **Curve & Shape Discretization:** Sample `Circle2D`, `Ellipse2D`, `Capsule2D`, and `Arc2D` into line segments or triangle fans written directly into a caller-supplied `Span<Point2D>` based on angular step or maximum chord error tolerance.
+* **Curve & Shape Discretization:** Sample `Circle2D`, `Ellipse2D`, `Capsule2D`, `Arc2D`, `QuadraticBezier2D`, `CubicBezier2D`, and `PathView2D` into line segments or triangle fans written directly into a caller-supplied `Span<Point2D>` based on angular step or maximum chord error tolerance.
 * **Triangulation:** Ear-clipping triangulation for simple polygons into a caller-provided `Span<int>` index buffer.
 * **Convex Hull:** Monotone Chain (`O(n log n)`) convex hull generation writing vertices into an output `Span<Point2D>`.
 

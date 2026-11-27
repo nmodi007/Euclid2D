@@ -22,6 +22,7 @@ This is the standard Cartesian plane used in mathematics and physics, so formula
 - **Positive angles rotate counter-clockwise** (from +x toward +y).
 - Rotating a vector by +π/2 turns +x into +y.
 - The angle of a vector (x, y) is `atan2(y, x)`, in the range (−π, π].
+- With the column-vector convention used by `Matrix2D` (`p′ = M · p`), rotation by θ is the matrix `[cos θ, −sin θ; sin θ, cos θ]`. Composed transforms apply right to left: `A * B` applies `B` first.
 
 ## 3. Cross product and orientation
 

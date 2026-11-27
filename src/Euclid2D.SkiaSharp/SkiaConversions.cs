@@ -5,7 +5,8 @@ using SkiaSharp;
 namespace Euclid2D.SkiaSharp;
 
 /// <summary>
-/// Conversions between Euclid2D Core values and SkiaSharp's <see cref="SKPoint"/>.
+/// Conversions between Euclid2D Core values and SkiaSharp's <see cref="SKPoint"/>,
+/// <see cref="SKRect"/>, and <see cref="SKMatrix"/>.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -59,4 +60,76 @@ public static class SkiaConversions
     /// <exception cref="System.ArgumentException">A component is NaN or infinite.</exception>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Vector2D ToVector2D(this SKPoint point) => new Vector2D(point.X, point.Y);
+
+    /// <summary>
+    /// Converts a rectangle to an <see cref="SKRect"/> with the same coordinates (no y-flip):
+    /// <c>Left = Min.X</c>, <c>Top = Min.Y</c>, <c>Right = Max.X</c>, <c>Bottom = Max.Y</c>.
+    /// </summary>
+    /// <remarks>
+    /// SkiaSharp's names assume a y-down canvas. Under the y-up world transform applied by
+    /// <see cref="SkiaWorldScope"/>, the <c>Top</c> field holds the world's lower edge
+    /// (<see cref="Rectangle2D.Min"/>.Y), which is drawn at the bottom of the screen, as intended.
+    /// </remarks>
+    /// <param name="rectangle">The rectangle, in y-up world coordinates.</param>
+    /// <returns>An <see cref="SKRect"/> covering the same region.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static SKRect ToSKRect(this in Rectangle2D rectangle) =>
+        new SKRect(rectangle.Min.X, rectangle.Min.Y, rectangle.Max.X, rectangle.Max.Y);
+
+    /// <summary>
+    /// Converts an <see cref="SKRect"/> to a <see cref="Rectangle2D"/> with the same coordinates
+    /// (no y-flip).
+    /// </summary>
+    /// <remarks>
+    /// An <see cref="SKRect"/> may be unsorted (<c>Left &gt; Right</c> or <c>Top &gt; Bottom</c>);
+    /// the corners are ordered with <see cref="Rectangle2D.FromCorners"/>.
+    /// </remarks>
+    /// <param name="rect">The SkiaSharp rectangle. All edges must be finite.</param>
+    /// <returns>The rectangle spanned by (<c>Left</c>, <c>Top</c>) and (<c>Right</c>, <c>Bottom</c>).</returns>
+    /// <exception cref="System.ArgumentException">An edge is NaN or infinite.</exception>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static Rectangle2D ToRectangle2D(this SKRect rect) =>
+        Rectangle2D.FromCorners(new Point2D(rect.Left, rect.Top), new Point2D(rect.Right, rect.Bottom));
+
+    /// <summary>
+    /// Converts an affine transform to an <see cref="SKMatrix"/>. Both use column vectors, so the
+    /// elements are copied directly: <c>ScaleX = M11</c>, <c>SkewX = M12</c>, <c>TransX = M13</c>,
+    /// <c>SkewY = M21</c>, <c>ScaleY = M22</c>, <c>TransY = M23</c>, and the perspective row is
+    /// (0, 0, 1).
+    /// </summary>
+    /// <remarks>
+    /// No y-flip is applied; the result is a world-space transform to be used inside a
+    /// <see cref="SkiaWorldScope"/>, where positive rotation angles appear counter-clockwise.
+    /// </remarks>
+    /// <param name="matrix">The transform, in y-up world coordinates.</param>
+    /// <returns>The equivalent <see cref="SKMatrix"/>.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static SKMatrix ToSKMatrix(this in Matrix2D matrix) => new SKMatrix(
+        matrix.M11, matrix.M12, matrix.M13,
+        matrix.M21, matrix.M22, matrix.M23,
+        0f, 0f, 1f);
+
+    /// <summary>
+    /// Converts an affine <see cref="SKMatrix"/> to a <see cref="Matrix2D"/> by copying its
+    /// elements (see <see cref="ToSKMatrix"/> for the mapping).
+    /// </summary>
+    /// <param name="matrix">The SkiaSharp matrix. Must be affine (perspective row exactly 0, 0, 1) with finite elements.</param>
+    /// <returns>The equivalent <see cref="Matrix2D"/>.</returns>
+    /// <exception cref="System.ArgumentException">The matrix has a perspective component, or an element is NaN or infinite.</exception>
+    public static Matrix2D ToMatrix2D(this SKMatrix matrix)
+    {
+        if (matrix.Persp0 != 0f || matrix.Persp1 != 0f || matrix.Persp2 != 1f)
+        {
+            ThrowPerspective();
+        }
+
+        return new Matrix2D(
+            matrix.ScaleX, matrix.SkewX, matrix.TransX,
+            matrix.SkewY, matrix.ScaleY, matrix.TransY);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void ThrowPerspective() =>
+        throw new System.ArgumentException(
+            "Only affine matrices can be converted: the perspective row must be (0, 0, 1).", "matrix");
 }

@@ -459,8 +459,6 @@ public readonly record struct Line2D
     public override string ToString() =>
         string.Format(CultureInfo.InvariantCulture, "Line2D {{ Origin = {0}, Direction = {1} }}", Origin, Direction);
 
-    // ---- Operators ----
-
     // ---- Throw helpers ----
 
     [MethodImpl(MethodImplOptions.NoInlining)]

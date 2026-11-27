@@ -66,6 +66,16 @@ public class RecordStructSemanticsTests
         Assert.False(segment.Equals((object)point));
         Assert.False(viewport.Equals(null));
         Assert.False(viewport.Equals((object)point));
+        Assert.False(new Matrix2D(1f, 0f, 0f, 0f, 1f, 0f).Equals(null));
+        Assert.False(Matrix2D.Identity.Equals((object)point));
+        Assert.False(new Rectangle2D(0f, 0f, 1f, 1f).Equals(null));
+        Assert.False(new Rectangle2D(0f, 0f, 1f, 1f).Equals((object)segment));
+        Assert.False(new Circle2D(point, 1f).Equals(null));
+        Assert.False(new Circle2D(point, 1f).Equals((object)point));
+        Assert.False(OrientedRectangle2D.FromAngle(point, vector, 0f).Equals(null));
+        Assert.False(Ellipse2D.FromAngle(point, 1f, 1f, 0f).Equals((object)new Circle2D(point, 1f)));
+        Assert.False(new Triangle2D(point, point, point).Equals(null));
+        Assert.False(new Capsule2D(point, point, 1f).Equals((object)new Circle2D(point, 1f)));
     }
 
     [Fact]
@@ -77,6 +87,13 @@ public class RecordStructSemanticsTests
         Assert.Equal(16, Unsafe.SizeOf<Ray2D>());
         Assert.Equal(16, Unsafe.SizeOf<LineSegment2D>());
         Assert.Equal(20, Unsafe.SizeOf<SkiaViewport>());
+        Assert.Equal(24, Unsafe.SizeOf<Matrix2D>());
+        Assert.Equal(16, Unsafe.SizeOf<Rectangle2D>());
+        Assert.Equal(12, Unsafe.SizeOf<Circle2D>());
+        Assert.Equal(24, Unsafe.SizeOf<OrientedRectangle2D>());
+        Assert.Equal(24, Unsafe.SizeOf<Ellipse2D>());
+        Assert.Equal(24, Unsafe.SizeOf<Triangle2D>());
+        Assert.Equal(20, Unsafe.SizeOf<Capsule2D>());
     }
 
     [Fact]

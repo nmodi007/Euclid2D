@@ -143,6 +143,22 @@ public readonly record struct LineSegment2D
         get => Direction.PerpendicularLeft();
     }
 
+    /// <summary>
+    /// The smallest axis-aligned rectangle containing the segment, spanned by its two endpoints.
+    /// </summary>
+    /// <remarks>
+    /// Independent of direction: a segment and its <see cref="Reverse"/> have the same bounds. A
+    /// horizontal or vertical segment gives a zero-height or zero-width rectangle, and a degenerate
+    /// segment gives a zero-size rectangle at <see cref="Start"/>.
+    /// </remarks>
+    public Rectangle2D Bounds
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => Rectangle2D.CreateUnchecked(
+            Point2D.CreateUnchecked(MathF.Min(Start.X, End.X), MathF.Min(Start.Y, End.Y)),
+            Point2D.CreateUnchecked(MathF.Max(Start.X, End.X), MathF.Max(Start.Y, End.Y)));
+    }
+
     // ---- Points ----
 
     /// <summary>
@@ -308,8 +324,6 @@ public readonly record struct LineSegment2D
     /// <returns>A string representation of the segment.</returns>
     public override string ToString() =>
         string.Format(CultureInfo.InvariantCulture, "LineSegment2D {{ Start = {0}, End = {1} }}", Start, End);
-
-    // ---- Operators ----
 
     // ---- Throw helpers ----
 

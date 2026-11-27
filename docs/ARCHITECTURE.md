@@ -23,13 +23,14 @@ Dependencies point inward: nothing depends on the adapters except samples and te
 - **Verification Layer (`Euclid2D.Core.Tests` & `Euclid2D.Benchmarks`)**: Validates mathematical accuracy, edge/degenerate cases, thread safety, and zero-allocation hot paths.
 
 ## 3. Domain Modules Inside `Euclid2D.Core`
-- **`Math/`**: `Math2D` scalar helpers, epsilon equality, angle wrapping/conversions, interpolation (`Lerp`, `InverseLerp`, `SmoothStep`), and precision guards.
+- **`Math/`**: `Math2D` (a `static partial class` split into `Math2D.cs` for validation and hashing helpers, `Math2D.Scalar.cs` for constants, clamping, interpolation, and approximate comparison, and `Math2D.Angles.cs` for degree/radian conversion, wrapping, and angle interpolation) and `Easing` (animation rate functions).
 - **`Primitives/`**:
     - `Point2D` (position) vs. `Vector2D` (displacement/direction)—kept distinct so `Point2D - Point2D = Vector2D` and `Point2D + Vector2D = Point2D`, while `Point2D + Point2D` is prevented by design.
     - `Matrix2D` affine 2D transforms (`CreateTranslation`, `CreateRotation`, `CreateScale`, `CreateTRS`, `TryInvert`, point/vector transforms). Named `Matrix2D` rather than `Matrix3x2` to avoid colliding with `System.Numerics.Matrix3x2`.
     - Linear primitives: `Line2D`, `Ray2D`, `LineSegment2D`.
-- **`Shapes/`**: Immutable value shapes (`Rectangle2D`, `OrientedRectangle2D`, `Circle2D`, `Ellipse2D`, `Triangle2D`, `Capsule2D`, and span-backed `PolygonView2D`).
+- **`Shapes/`**: Immutable value shapes (`Rectangle2D`, `OrientedRectangle2D`, `Circle2D`, `Ellipse2D`, `Triangle2D`, `Capsule2D`, and span-backed `PolygonView2D`), all implementing `IShape2D`, plus the `WindingOrder` enum.
 - **`Queries/`**: `Intersection2D`, contact manifolds/results, raycasting, overlap/distance/closest-point queries, bounding volumes, and swept collision (CCD) helpers.
+- **`Curves/`** (planned, §6 increment 3): `Arc2D`, `QuadraticBezier2D`, `CubicBezier2D`, and span-backed `PathView2D` with `t` and arc-length evaluation, the Manim-style animation path model.
 - **`Tessellation/`**: `Tessellation2D` span-writing curve discretization, polygon triangulation, and convex hull routines.
 
 ## 4. Key Design Trade-Offs
@@ -80,6 +81,7 @@ Operations are placed by **how many shapes they involve**.
   - Shared algorithms (such as the Separating Axis Theorem) live alongside the queries that use them.
   - Shapes do not reference each other's types for pairwise queries, keeping each shape type small and independent.
 - **File organization.** `Intersection2D` is a `static partial class` split across files by shape (for example, `Intersection2D.Circle.cs`, `Intersection2D.Rectangle.cs`).
+- **Same-type relations are instance members.** Operations between two values of the same shape type that are part of that type's own algebra (`Rectangle2D.Union`, `Rectangle2D.TryIntersect`, `Rectangle2D.Overlaps(in Rectangle2D)`, `Rectangle2D.Contains(in Rectangle2D)`, `Circle2D.Overlaps(Circle2D)`) stay on the type, as the SRS specifies. Every mixed-type pair goes to `Intersection2D`.
 - **Instance forwarders are deferred.** Convenience members such as `circle.Intersects(in Rectangle2D)` that forward to `Intersection2D` may be added later for discoverability; they are not part of the initial API, to avoid doubling the documented surface.
 
 ### 5.5 Line Representation (`Line2D`)
@@ -106,7 +108,7 @@ Operations are placed by **how many shapes they involve**.
   - `Displacement` is the unnormalized `End − Start`; `Direction` is unit length; `Normal` is the left normal (inward for a counter-clockwise polygon edge).
   - `GetPoint(t)` uses the normalized parameter (0 at `Start`, 1 at `End`) and does not clamp, matching `Lerp`. `ClosestPoint` returns the endpoints exactly when the projection falls beyond them.
   - Equality and `ApproximatelyEquals` are order-sensitive: a segment does not equal its `Reverse()`.
-  - `Bounds` (returning `Rectangle2D`) is deferred until `Rectangle2D` exists.
+  - `Bounds` returns the `Rectangle2D` spanned by the endpoints; it is independent of direction.
 
 ### 5.6 Rotated Shapes (`OrientedRectangle2D`, `Ellipse2D`)
 All rotated shapes store their orientation as a unit axis vector rather than an angle.
@@ -151,6 +153,20 @@ These conventions were established while implementing `Point2D` and `Vector2D`. 
 - `Lerp` methods do not clamp `t`; values outside [0, 1] extrapolate.
 - Symmetric binary operations (`Vector2D.Dot`, `Vector2D.Cross`) are static; operations on one value are instance members.
 
+#### Scalar helpers (`Math2D`, `Easing`)
+- Pure `float` helpers behave like `MathF`: they do not validate value arguments, so NaN and infinity propagate. This keeps them usable in tight numeric loops and consistent with ordinary arithmetic.
+- Structural arguments are still validated: `Clamp` throws `ArgumentException` when `min > max` (or a bound is NaN), and tolerance overloads throw `ArgumentOutOfRangeException` through `ValidateTolerance`.
+- Empty ranges are defined rather than dividing by zero: `InverseLerp(a, a, v)` returns 0; `SmoothStep` and `SmootherStep` with equal edges are a step.
+- Angle helpers return canonical values: `WrapAngle` maps into (−π, π] and `WrapAnglePositive` into [0, 2π), both returning +0 for zero.
+- `Easing` functions clamp `t` to [0, 1] and return exactly 0 and 1 at the ends, so animations land exactly on their keyframes.
+
+#### Shapes and `IShape2D`
+- Every closed shape implements `IShape2D` (`Area`, `Perimeter`, `Centroid`, `Bounds`, `Contains(Point2D)`, `ClosestPoint(Point2D)`). Shapes are closed regions: containment includes the boundary, and `ClosestPoint` treats the shape as solid (a point inside returns itself).
+- Generic code consumes shapes as `where T : struct, IShape2D` (and takes `in T`); adding `allows ref struct` also accepts the span-backed `PolygonView2D`, which implements the interface but, being a ref struct, can never be boxed. The JIT specializes these calls, so nothing is boxed; tests verify 0 bytes allocated. A parameter or variable typed `IShape2D` boxes and is not used in Core.
+- Shapes provide `Translate(Vector2D)`; rotated shapes (`OrientedRectangle2D`, `Ellipse2D`) also provide `Rotate(radians)` about their center, renormalizing the axis so repeated rotation does not drift. Only `Triangle2D` provides `Transform(in Matrix2D)`, because triangles are closed under affine maps; a rectangle or circle under shear or non-uniform scale is a different shape, so those transforms are left to callers (use `Matrix2D.TransformBounds` for bounding boxes).
+- **Degenerate shapes are valid.** Zero radii, zero extents, coincident capsule ends, and collinear triangles are accepted (like zero-length segments). Their queries stay well defined: a collinear triangle contains only points on its edges and has no circumcircle or barycentric coordinates (`Try…` methods return `false`; the throwing variants throw `InvalidOperationException`); a flat ellipse contains and projects onto its segment.
+- **Rotated shapes share a local frame.** `OrientedRectangle2D` and `Ellipse2D` expose `ToLocal` / `FromLocal`, which map points to coordinates along `AxisX` and `AxisY` with two dot products. Containment and closest-point queries run in that frame.
+
 #### Documentation enforcement
 - `src/Directory.Build.props` turns XML-doc warnings into build errors for the shipped libraries (`Euclid2D.Core`, `Euclid2D.SkiaSharp`): a public member without a doc comment, a `<param>` that doesn't match the signature, or an unresolvable `cref` fails the build. Tests, samples, and benchmarks are exempt.
 
@@ -165,3 +181,21 @@ These conventions were established while implementing `Point2D` and `Vector2D`. 
 #### Tests
 - Each type has a test class in `tests/Euclid2D.Core.Tests` mirroring the source folder (for example, `Primitives/Point2DTests.cs`).
 - Tests cover construction and validation, degenerate cases, exact vs. approximate equality, hashing (including -0), invariant-culture formatting, and a zero-allocation check using `GC.GetAllocatedBytesForCurrentThread()` after a warm-up call.
+
+### 5.8 Affine Transforms (`Matrix2D`)
+- **Column vectors.** `p′ = M · p`, with elements `M11 M12 M13 / M21 M22 M23`; the first two columns are the images of +x and +y, and `(M13, M23)` is the translation. Chosen over `System.Numerics.Matrix3x2`'s row-vector layout because SkiaSharp (`SKMatrix`: ScaleX, SkewX, TransX / SkewY, ScaleY, TransY), Unity, and Manim/numpy all use column vectors, so adapters copy fields one-to-one with no transpose.
+- **Composition.** `A * B` (and `Multiply(in A, in B)`) applies `B` first, then `A`. `CreateTRS(t, θ, s)` is `T · R · S`: scale, then rotate counter-clockwise, then translate. Pivot overloads of `CreateRotation` and `CreateScale` are `T(pivot) · X · T(−pivot)`.
+- **Size and passing.** 24 bytes, so passed by `in`. `default(Matrix2D)` is the zero matrix; use `Identity`.
+- **Inversion.** `TryInvert` returns `false` and `Invert` throws `InvalidOperationException` when a basis column is shorter than the tolerance or the columns are nearly parallel (`|det| ≤ ε · |col1| · |col2|`), the collinearity rule from the conventions document. The test is scale-independent for well-conditioned matrices, so a small uniform scale is still invertible.
+- **Applying.** `TransformPoint` applies translation; `TransformVector` does not and does not renormalize. `TransformBounds` returns the AABB of a transformed rectangle via the center-and-absolute-extents method. Results are unchecked, like arithmetic operators.
+- **Orientation.** A negative `Determinant` mirrors the plane and reverses winding order; algorithms that depend on winding must account for it.
+
+## 6. Roadmap
+Euclid2D.Core grows in increments, each shipped with full tests (validation, degenerate cases, `-0` hashing, invariant formatting, and 0-byte allocation checks):
+
+1. **Foundation (done):** `Math2D` scalar/angle/interpolation helpers, `Easing`, `Matrix2D`, `IShape2D`, `Rectangle2D`, `Circle2D`, `LineSegment2D.Bounds`, and SkiaSharp `SKRect` / `SKMatrix` conversions.
+2. **Remaining shapes (done):** `OrientedRectangle2D`, `Ellipse2D`, `Triangle2D` (with `WindingOrder`), `Capsule2D`, and span-backed `PolygonView2D`.
+3. **Curves and paths:** `Arc2D`, `QuadraticBezier2D`, `CubicBezier2D`, and `PathView2D` with `PointAt` / `TangentAt` / `NormalAt`, `Split`, `Bounds`, `Length`, and arc-length reparameterization (SRS §4.3).
+4. **Queries:** `Intersection2D` (static partial; one implementation per pair, both argument orders), `IntersectionResult2D` / `Manifold2D`, raycasts, closest-feature solvers, and bounding volumes (minimum enclosing circle).
+5. **Continuous collision:** swept `Circle2D` and `Rectangle2D`.
+6. **Tessellation:** `Tessellation2D` span writers for shape and curve sampling (`GetMax…Count` + `Try…`), ear-clipping triangulation, and monotone-chain convex hull.
