@@ -42,6 +42,12 @@ Checklist:
 - Pass structs of 16 bytes or more as `in` to methods. Use `[MethodImpl(MethodImplOptions.AggressiveInlining)]` on small hot-path members.
 - No LINQ, closures, boxing, or class allocations, even though implicit usings import `System.Linq`. Variable-length results go to caller-provided `Span<T>`.
 
+## Adding a query
+
+- Put two-shape queries in the matching `Queries/Intersection2D.*.cs` partial file, implement the pair once, and add the swapped overload (flip the manifold).
+- Reuse `CollideConvex` (polygons as counter-clockwise spans) or `CollideCircleConvex` instead of writing a new SAT or circle test.
+- Test new pairs with the resolution invariant (`Normal · (Depth ± ε)`), the swapped-order check, and an allocation check, as in `tests/.../Queries/Intersection2DShapeTests.cs`.
+
 ## Tests
 
 Every new type gets tests in `tests/Euclid2D.Core.Tests/Primitives` (or `Shapes`): validation, degenerate inputs, exact and approximate equality, hash consistency for -0/+0, `ToString`, and a `GC.GetAllocatedBytesForCurrentThread()` allocation check. Add the type to `RecordStructSemanticsTests` (size, `Equals(object)`).

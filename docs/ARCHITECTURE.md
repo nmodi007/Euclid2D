@@ -29,7 +29,7 @@ Dependencies point inward: nothing depends on the adapters except samples and te
     - `Matrix2D` affine 2D transforms (`CreateTranslation`, `CreateRotation`, `CreateScale`, `CreateTRS`, `TryInvert`, point/vector transforms). Named `Matrix2D` rather than `Matrix3x2` to avoid colliding with `System.Numerics.Matrix3x2`.
     - Linear primitives: `Line2D`, `Ray2D`, `LineSegment2D`.
 - **`Shapes/`**: Immutable value shapes (`Rectangle2D`, `OrientedRectangle2D`, `Circle2D`, `Ellipse2D`, `Triangle2D`, `Capsule2D`, and span-backed `PolygonView2D`), all implementing `IShape2D`, plus the `WindingOrder` enum.
-- **`Queries/`**: `Intersection2D`, contact manifolds/results, raycasting, overlap/distance/closest-point queries, bounding volumes, and swept collision (CCD) helpers.
+- **`Queries/`**: `Intersection2D` (a static partial class split into `Intersection2D.cs` for the shared algorithms, `.Circle.cs`, `.Polygon.cs`, `.Linear.cs`, and `.Raycast.cs`), the result types `Manifold2D`, `RaycastHit2D`, and `SegmentIntersection2D` (with `SegmentIntersectionKind`), and later the swept collision (CCD) helpers. Bounding-volume factories live on the shapes (`Rectangle2D.FromPoints`, `Circle2D.FromPoints`).
 - **`Curves/`**: the `ICurve2D` contract, `Arc2D`, `QuadraticBezier2D`, `CubicBezier2D`, and span-backed `PathView2D` with `t` and arc-length evaluation, the Manim-style animation path model (see §5.9). Shared numerics live in the internal `CurveMath`.
 - **`Tessellation/`**: `Tessellation2D` span-writing curve discretization, polygon triangulation, and convex hull routines.
 
@@ -81,7 +81,7 @@ Operations are placed by **how many shapes they involve**.
   - Shared algorithms (such as the Separating Axis Theorem) live alongside the queries that use them.
   - Shapes do not reference each other's types for pairwise queries, keeping each shape type small and independent.
 - **File organization.** `Intersection2D` is a `static partial class` split across files by shape (for example, `Intersection2D.Circle.cs`, `Intersection2D.Rectangle.cs`).
-- **Same-type relations are instance members.** Operations between two values of the same shape type that are part of that type's own algebra (`Rectangle2D.Union`, `Rectangle2D.TryIntersect`, `Rectangle2D.Overlaps(in Rectangle2D)`, `Rectangle2D.Contains(in Rectangle2D)`, `Circle2D.Overlaps(Circle2D)`) stay on the type, as the SRS specifies. Every mixed-type pair goes to `Intersection2D`.
+- **Same-type relations are instance members.** Operations between two values of the same shape type that are part of that type's own algebra (`Rectangle2D.Union`, `Rectangle2D.TryIntersect`, `Rectangle2D.Overlaps(in Rectangle2D)`, `Rectangle2D.Contains(in Rectangle2D)`, `Circle2D.Overlaps(Circle2D)`) stay on the type, as the SRS specifies. Every mixed-type pair goes to `Intersection2D`. `Intersection2D` still covers same-type pairs so collision code has one entry point: their `Intersects` forwards to the instance method, and their `TryIntersect` computes the manifold.
 - **Instance forwarders are deferred.** Convenience members such as `circle.Intersects(in Rectangle2D)` that forward to `Intersection2D` may be added later for discoverability; they are not part of the initial API, to avoid doubling the documented surface.
 
 ### 5.5 Line Representation (`Line2D`)
@@ -201,12 +201,20 @@ These conventions were established while implementing `Point2D` and `Vector2D`. 
 - **Paths.** `PathView2D` uses the Manim/SVG layout of `3n + 1` control points with shared joints and divides the global `t` evenly across segments (so `t` speed varies with segment length). Its arc-length table follows the §5.3 span conventions (`GetArcLengthTableLength` + `TryBuildArcLengthTable`) and makes distance lookup O(log n). `Arc2D.TryWriteCubicBeziers`, `CubicBezier2D.FromLineSegment`, and `QuadraticBezier2D.ToCubic` produce path segments.
 - **Bounds.** Curve bounds are tight (from derivative roots or swept axis extremes), not control-point hulls.
 - **Transforms.** Béziers provide exact `Transform(in Matrix2D)` (affine invariance). Arcs do not, because a circle under non-uniform scale or shear is not a circle; convert to cubics first.
+
+### 5.10 Queries (`Intersection2D`)
+- **One implementation per pair, both orders.** The swapped overload forwards and flips the manifold (`Manifold2D.Flip`). Pairs with no area on one side (circle–segment, rectangle–segment) treat the segment as a two-vertex polygon.
+- **Shared algorithms.** All polygon pairs go through one Separating Axis Theorem routine on counter-clockwise vertex spans (corners from `GetCorners`, triangle vertices from `ToCounterClockwise`), with Box2D-style reference/incident edge clipping for up to two contacts. All circle–polygon pairs go through one closest-feature routine (face region, vertex region, or center inside). Degenerate edges are skipped, so zero-size rectangles and collinear triangles work.
+- **Manifold contract.** `Normal` is unit and points from the first argument to the second; translating the second shape by `Normal · (Depth + ε)` separates the pair, and by `Normal · (Depth − ε)` does not. Tests check this invariant on random inputs, along with agreement between SAT and a brute-force edge/containment test, and that contacts lie on both shapes.
+- **Closed shapes.** Touching counts as intersecting, with depth 0, consistent with `Contains` and `Overlaps`.
+- **Raycasts.** `maxDistance` is validated (negative or NaN throws `ArgumentOutOfRangeException`; +∞ is allowed and is the default). Hit normals face the ray. Rays starting inside a shape report a hit at distance 0 with normal `−direction`, matching common engine behavior.
+- **Memory.** Polygon vertices are built in `stackalloc` buffers or inline collection expressions; nothing allocates (tests verify 0 bytes).
 ## 6. Roadmap
 Euclid2D.Core grows in increments, each shipped with full tests (validation, degenerate cases, `-0` hashing, invariant formatting, and 0-byte allocation checks):
 
 1. **Foundation (done):** `Math2D` scalar/angle/interpolation helpers, `Easing`, `Matrix2D`, `IShape2D`, `Rectangle2D`, `Circle2D`, `LineSegment2D.Bounds`, and SkiaSharp `SKRect` / `SKMatrix` conversions.
 2. **Remaining shapes (done):** `OrientedRectangle2D`, `Ellipse2D`, `Triangle2D` (with `WindingOrder`), `Capsule2D`, and span-backed `PolygonView2D`.
 3. **Curves and paths (done):** `Arc2D`, `QuadraticBezier2D`, `CubicBezier2D`, and `PathView2D` with `PointAt` / `TangentAt` / `NormalAt`, `Split`, `Bounds`, `Length`, and arc-length reparameterization (SRS §4.3).
-4. **Queries:** `Intersection2D` (static partial; one implementation per pair, both argument orders), `IntersectionResult2D` / `Manifold2D`, raycasts, closest-feature solvers, and bounding volumes (minimum enclosing circle).
+4. **Queries (done):** `Intersection2D` (static partial; one implementation per pair, both argument orders), `IntersectionResult2D` / `Manifold2D`, raycasts, closest-feature solvers, and bounding volumes (minimum enclosing circle).
 5. **Continuous collision:** swept `Circle2D` and `Rectangle2D`.
 6. **Tessellation:** `Tessellation2D` span writers for shape and curve sampling (`GetMax…Count` + `Try…`), ear-clipping triangulation, and monotone-chain convex hull.

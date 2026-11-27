@@ -120,14 +120,15 @@ All curves implement the `ICurve2D` contract, consumed through `where T : struct
 #### 5.1 Collision & Intersection Queries (`Intersection2D`)
 Single-shape operations (area, bounds, point containment, closest point, transforms) are instance members of each shape. All queries involving two shapes are static members of `Intersection2D`, with each pair implemented once and exposed in both argument orders. See `ARCHITECTURE.md` §5.4.
 
-Provide static, allocation-free boolean overlap tests (`Intersects`) and detailed contact solvers (`TryIntersect` outputting a `readonly record struct` `IntersectionResult2D` or `Manifold2D` containing contact points, surface normal, and penetration depth):
-* **Raycasting:** `Ray2D` against `LineSegment2D`, `Circle2D`, `Rectangle2D`, `OrientedRectangle2D`, `Triangle2D`, `Ellipse2D`, and `PolygonView2D` (returning hit distance `t`, hit `Point2D`, and surface `Normal`).
+Provide static, allocation-free boolean overlap tests (`Intersects`) and detailed contact solvers (`TryIntersect` outputting a `readonly record struct` `Manifold2D`: a unit `Normal` pointing from the first argument to the second, a non-negative `Depth` such that moving the second shape by `Normal · Depth` separates them, and one or two contact points). Shapes are closed, so touching shapes intersect with depth 0. Polygon pairs use one Separating Axis Theorem implementation with Box2D-style reference-edge clipping; circle pairs use one closest-feature implementation. Same-type pairs are included (their `Intersects` forwards to the instance `Overlaps`).
+* **Raycasting:** `Raycast(in Ray2D, shape, out RaycastHit2D, float maxDistance = ∞)` against `LineSegment2D`, `Circle2D`, `Rectangle2D`, `OrientedRectangle2D`, `Triangle2D`, `Ellipse2D` (exact, via the unit-circle mapping), and `PolygonView2D` (convex or concave). `RaycastHit2D` holds the hit `Point`, the `Distance` along the ray, and a unit `Normal` facing back toward the ray. A ray starting inside a shape hits at distance 0 with normal `−direction`; a ray along a collinear segment hits its nearest shared point.
 * **Primitive vs. Primitive Overlap & Contact Manifolds:**
     * `Circle2D` vs. `Circle2D`, `Rectangle2D`, `OrientedRectangle2D`, `Triangle2D`, `LineSegment2D`, `Capsule2D`.
     * `Rectangle2D` vs. `Rectangle2D`, `Triangle2D`, `LineSegment2D`.
     * `OrientedRectangle2D` vs. `OrientedRectangle2D` (Separating Axis Theorem - SAT).
     * `Triangle2D` vs. `Triangle2D` (SAT).
-    * `LineSegment2D` vs. `LineSegment2D` (exact intersection point and collinear overlap handling).
+    * `LineSegment2D` vs. `LineSegment2D`: `Intersect` returns a `SegmentIntersection2D` whose `Kind` (`SegmentIntersectionKind`) is `None`, `Point`, or `Overlap` (a collinear shared sub-segment ordered along the first segment); tolerances are in length units.
+    * `Line2D` vs. `Line2D`: `TryIntersect(out Point2D)`; parallel or coincident lines report no single point.
 
 #### 5.2 Swept Collision (Continuous Collision Detection - CCD)
 * Linear sweep tests for moving `Circle2D` and `Rectangle2D` along a velocity `Vector2D` over `dt` against static primitives to prevent tunneling in high-speed simulations.
@@ -139,8 +140,8 @@ To support rendering pipelines without allocating intermediate arrays, provide `
 * **Convex Hull:** Monotone Chain (`O(n log n)`) convex hull generation writing vertices into an output `Span<Point2D>`.
 
 #### 5.4 Spatial Queries (Allocation-Free)
-* **Bounding Volume Generation:** Compute tight bounding `Rectangle2D` or minimum bounding `Circle2D` (Welzl's algorithm) from a `ReadOnlySpan<Point2D>`.
-* **Closest Feature Solvers:** Closest points between any two line segments, point-to-polygon edge, and circle-to-triangle.
+* **Bounding Volume Generation:** `Rectangle2D.FromPoints` (tight AABB) and `Circle2D.FromPoints` (minimum enclosing circle, iterative Welzl's algorithm visiting points in a deterministic pseudo-random order, expected linear time) from a `ReadOnlySpan<Point2D>`.
+* **Closest Feature Solvers:** `Intersection2D.ClosestPoints` for two segments and for a circle and a triangle (returning the distance and the closest pair), and `PolygonView2D.ClosestPointOnBoundary(point, out edgeIndex)` for point-to-polygon-edge.
 
 ---
 

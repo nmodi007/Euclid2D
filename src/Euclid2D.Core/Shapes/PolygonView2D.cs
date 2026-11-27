@@ -432,6 +432,36 @@ public readonly ref struct PolygonView2D : IShape2D
         return best;
     }
 
+    /// <summary>
+    /// Returns the point on the polygon's boundary (its edges) nearest to
+    /// <paramref name="point"/>, whether the point is inside or outside.
+    /// </summary>
+    /// <remarks>Unlike <see cref="ClosestPoint"/>, a point inside the polygon is projected onto the nearest edge.</remarks>
+    /// <param name="point">The query point.</param>
+    /// <param name="edgeIndex">The index of the edge containing the returned point (see <see cref="GetEdge"/>); the lowest index wins ties.</param>
+    /// <returns>The nearest boundary point.</returns>
+    public Point2D ClosestPointOnBoundary(Point2D point, out int edgeIndex)
+    {
+        ReadOnlySpan<Point2D> v = _vertices;
+        int n = v.Length;
+        Point2D best = point;
+        float bestDistance = float.PositiveInfinity;
+        edgeIndex = -1;
+        for (int i = 0; i < n; i++)
+        {
+            Point2D candidate = LineSegment2D.CreateUnchecked(v[i], v[i + 1 == n ? 0 : i + 1]).ClosestPoint(point);
+            float distance = candidate.DistanceSquaredTo(point);
+            if (distance < bestDistance)
+            {
+                best = candidate;
+                bestDistance = distance;
+                edgeIndex = i;
+            }
+        }
+
+        return best;
+    }
+
     // ---- Formatting ----
 
     /// <summary>

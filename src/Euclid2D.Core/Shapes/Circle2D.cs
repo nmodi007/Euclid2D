@@ -69,6 +69,107 @@ public readonly record struct Circle2D : IShape2D
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static Circle2D CreateUnchecked(Point2D center, float radius) => new(center, radius, false);
 
+    // ---- Factories ----
+
+    /// <summary>
+    /// Returns the smallest circle containing every point in <paramref name="points"/> (the
+    /// minimum enclosing circle), using Welzl's algorithm in its iterative form.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Runs in expected linear time for points in random order. The input is read-only, so
+    /// instead of shuffling it the points are visited in a fixed pseudo-random order (a stride
+    /// coprime to the count), which defeats sorted or structured inputs while keeping the result
+    /// deterministic. Allocates nothing.
+    /// </para>
+    /// <para>
+    /// Containment checks use a relative tolerance of <see cref="Math2D.DefaultTolerance"/>, so
+    /// every input point lies within the returned circle up to float rounding.
+    /// </para>
+    /// </remarks>
+    /// <param name="points">The points to enclose. Must contain at least one point, and every point must be finite.</param>
+    /// <returns>The minimum enclosing circle; a single point gives a zero-radius circle at that point.</returns>
+    /// <exception cref="ArgumentException"><paramref name="points"/> is empty or contains a non-finite point.</exception>
+    public static Circle2D FromPoints(ReadOnlySpan<Point2D> points)
+    {
+        int n = points.Length;
+        if (n == 0)
+        {
+            ThrowEmptyPoints();
+        }
+
+        foreach (Point2D p in points)
+        {
+            Math2D.ValidateFinite(p, nameof(points));
+        }
+
+        int stride = ChooseStride(n);
+        Circle2D circle = CreateUnchecked(points[0], 0f);
+
+        for (int i = 1; i < n; i++)
+        {
+            Point2D pi = points[Visit(i, stride, n)];
+            if (EnclosesApproximately(circle, pi))
+            {
+                continue;
+            }
+
+            circle = CreateUnchecked(pi, 0f);
+            for (int j = 0; j < i; j++)
+            {
+                Point2D pj = points[Visit(j, stride, n)];
+                if (EnclosesApproximately(circle, pj))
+                {
+                    continue;
+                }
+
+                circle = CircleOnDiameter(pi, pj);
+                for (int k = 0; k < j; k++)
+                {
+                    Point2D pk = points[Visit(k, stride, n)];
+                    if (!EnclosesApproximately(circle, pk))
+                    {
+                        circle = Circumscribe(pi, pj, pk);
+                    }
+                }
+            }
+        }
+
+        return circle;
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static int Visit(int i, int stride, int n) => (int)((long)i * stride % n);
+
+    // A large prime that is coprime to n, so i ↦ i·stride mod n is a permutation.
+    private static int ChooseStride(int n)
+    {
+        const int first = 7919, second = 104729;
+        return n % first != 0 ? first : second;
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static bool EnclosesApproximately(Circle2D circle, Point2D point)
+    {
+        float limit = circle.Radius + Math2D.DefaultTolerance * MathF.Max(1f, circle.Radius);
+        return circle.Center.DistanceSquaredTo(point) <= limit * limit;
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static Circle2D CircleOnDiameter(Point2D a, Point2D b) => CreateUnchecked(Point2D.Midpoint(a, b), 0.5f * a.DistanceTo(b));
+
+    // The circle through three points, or the widest diameter circle if they are collinear.
+    private static Circle2D Circumscribe(Point2D a, Point2D b, Point2D c)
+    {
+        if (Triangle2D.CreateUnchecked(a, b, c).TryGetCircumcircle(out Circle2D circle))
+        {
+            return circle;
+        }
+
+        float ab = a.DistanceSquaredTo(b), bc = b.DistanceSquaredTo(c), ca = c.DistanceSquaredTo(a);
+        return ab >= bc && ab >= ca ? CircleOnDiameter(a, b) : bc >= ca ? CircleOnDiameter(b, c) : CircleOnDiameter(c, a);
+    }
+
     // ---- Properties ----
 
     /// <summary>
@@ -301,6 +402,10 @@ public readonly record struct Circle2D : IShape2D
         string.Format(CultureInfo.InvariantCulture, "Circle2D {{ Center = {0}, Radius = {1} }}", Center, Radius);
 
     // ---- Throw helpers ----
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void ThrowEmptyPoints() =>
+        throw new ArgumentException("At least one point is required.", "points");
 
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static void ThrowNegativeRadius(float radius) =>
