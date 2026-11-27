@@ -30,7 +30,7 @@ Dependencies point inward: nothing depends on the adapters except samples and te
     - Linear primitives: `Line2D`, `Ray2D`, `LineSegment2D`.
 - **`Shapes/`**: Immutable value shapes (`Rectangle2D`, `OrientedRectangle2D`, `Circle2D`, `Ellipse2D`, `Triangle2D`, `Capsule2D`, and span-backed `PolygonView2D`), all implementing `IShape2D`, plus the `WindingOrder` enum.
 - **`Queries/`**: `Intersection2D`, contact manifolds/results, raycasting, overlap/distance/closest-point queries, bounding volumes, and swept collision (CCD) helpers.
-- **`Curves/`** (planned, §6 increment 3): `Arc2D`, `QuadraticBezier2D`, `CubicBezier2D`, and span-backed `PathView2D` with `t` and arc-length evaluation, the Manim-style animation path model.
+- **`Curves/`**: the `ICurve2D` contract, `Arc2D`, `QuadraticBezier2D`, `CubicBezier2D`, and span-backed `PathView2D` with `t` and arc-length evaluation, the Manim-style animation path model (see §5.9). Shared numerics live in the internal `CurveMath`.
 - **`Tessellation/`**: `Tessellation2D` span-writing curve discretization, polygon triangulation, and convex hull routines.
 
 ## 4. Key Design Trade-Offs
@@ -160,6 +160,9 @@ These conventions were established while implementing `Point2D` and `Vector2D`. 
 - Angle helpers return canonical values: `WrapAngle` maps into (−π, π] and `WrapAnglePositive` into [0, 2π), both returning +0 for zero.
 - `Easing` functions clamp `t` to [0, 1] and return exactly 0 and 1 at the ends, so animations land exactly on their keyframes.
 
+#### Constant tables in hot paths
+- Do not use a collection-expression span property (`static ReadOnlySpan<float> X => [ ... ]`) for constant tables on hot paths: in this build it allocated an array on every access (found by the curve allocation tests). Use `const` fields (unrolled, as in `CurveMath`'s Gauss–Legendre rule) or a `static readonly` array created once.
+
 #### Shapes and `IShape2D`
 - Every closed shape implements `IShape2D` (`Area`, `Perimeter`, `Centroid`, `Bounds`, `Contains(Point2D)`, `ClosestPoint(Point2D)`). Shapes are closed regions: containment includes the boundary, and `ClosestPoint` treats the shape as solid (a point inside returns itself).
 - Generic code consumes shapes as `where T : struct, IShape2D` (and takes `in T`); adding `allows ref struct` also accepts the span-backed `PolygonView2D`, which implements the interface but, being a ref struct, can never be boxed. The JIT specializes these calls, so nothing is boxed; tests verify 0 bytes allocated. A parameter or variable typed `IShape2D` boxes and is not used in Core.
@@ -190,12 +193,20 @@ These conventions were established while implementing `Point2D` and `Vector2D`. 
 - **Applying.** `TransformPoint` applies translation; `TransformVector` does not and does not renormalize. `TransformBounds` returns the AABB of a transformed rectangle via the center-and-absolute-extents method. Results are unchecked, like arithmetic operators.
 - **Orientation.** A negative `Determinant` mirrors the plane and reverses winding order; algorithms that depend on winding must account for it.
 
+
+### 5.9 Curves (`ICurve2D`)
+- **Parameterization.** Every curve maps `t` in [0, 1] from `StartPoint` to `EndPoint`; `t` is not clamped. `Arc2D` maps `t` linearly to angle, so it moves at constant speed. Béziers and paths do not, so constant-speed animation uses arc length: `PointAtLength(distance)` = `PointAt(ParameterAtLength(distance))`, with distances clamped to [0, `Length`].
+- **Derivative, tangent, normal.** `DerivativeAt` is the raw velocity `dP/dt`. `TangentAt` normalizes it; where it vanishes it uses the derivative slightly inside the curve (the limiting direction of travel), returning `Vector2D.Zero` only for a curve that does not move. `NormalAt` is the **left** normal (tangent rotated +π/2), matching `LineSegment2D.Normal`: it points toward the center of a counter-clockwise arc.
+- **Arc length.** `Arc2D` is exact. Béziers use composite Gauss–Legendre quadrature (4 panels × 8 points), deterministic and allocation-free; `ParameterAtLength` runs a bracketed Newton iteration that integrates only each step. Accuracy degrades gracefully near cusps.
+- **Paths.** `PathView2D` uses the Manim/SVG layout of `3n + 1` control points with shared joints and divides the global `t` evenly across segments (so `t` speed varies with segment length). Its arc-length table follows the §5.3 span conventions (`GetArcLengthTableLength` + `TryBuildArcLengthTable`) and makes distance lookup O(log n). `Arc2D.TryWriteCubicBeziers`, `CubicBezier2D.FromLineSegment`, and `QuadraticBezier2D.ToCubic` produce path segments.
+- **Bounds.** Curve bounds are tight (from derivative roots or swept axis extremes), not control-point hulls.
+- **Transforms.** Béziers provide exact `Transform(in Matrix2D)` (affine invariance). Arcs do not, because a circle under non-uniform scale or shear is not a circle; convert to cubics first.
 ## 6. Roadmap
 Euclid2D.Core grows in increments, each shipped with full tests (validation, degenerate cases, `-0` hashing, invariant formatting, and 0-byte allocation checks):
 
 1. **Foundation (done):** `Math2D` scalar/angle/interpolation helpers, `Easing`, `Matrix2D`, `IShape2D`, `Rectangle2D`, `Circle2D`, `LineSegment2D.Bounds`, and SkiaSharp `SKRect` / `SKMatrix` conversions.
 2. **Remaining shapes (done):** `OrientedRectangle2D`, `Ellipse2D`, `Triangle2D` (with `WindingOrder`), `Capsule2D`, and span-backed `PolygonView2D`.
-3. **Curves and paths:** `Arc2D`, `QuadraticBezier2D`, `CubicBezier2D`, and `PathView2D` with `PointAt` / `TangentAt` / `NormalAt`, `Split`, `Bounds`, `Length`, and arc-length reparameterization (SRS §4.3).
+3. **Curves and paths (done):** `Arc2D`, `QuadraticBezier2D`, `CubicBezier2D`, and `PathView2D` with `PointAt` / `TangentAt` / `NormalAt`, `Split`, `Bounds`, `Length`, and arc-length reparameterization (SRS §4.3).
 4. **Queries:** `Intersection2D` (static partial; one implementation per pair, both argument orders), `IntersectionResult2D` / `Manifold2D`, raycasts, closest-feature solvers, and bounding volumes (minimum enclosing circle).
 5. **Continuous collision:** swept `Circle2D` and `Rectangle2D`.
 6. **Tessellation:** `Tessellation2D` span writers for shape and curve sampling (`GetMax…Count` + `Try…`), ear-clipping triangulation, and monotone-chain convex hull.

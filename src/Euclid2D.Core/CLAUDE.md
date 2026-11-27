@@ -4,7 +4,7 @@ Core-specific rules. The repository-wide constraints in the root `CLAUDE.md` sti
 
 ## Authoring a value type (primitive or shape)
 
-Follow `Primitives/Point2D.cs` (8-byte, by value), `Shapes/Circle2D.cs` (12-byte shape, by value), or `Shapes/Rectangle2D.cs` (16-byte shape, passed `in`) as the template. Shapes implement `IShape2D`; rotated shapes follow `Shapes/OrientedRectangle2D.cs` (unit `AxisX`, `ToLocal`/`FromLocal`), and span-backed shapes follow `Shapes/PolygonView2D.cs` (a `readonly ref struct` that implements `IShape2D`; generic code adds `allows ref struct`). `Primitives/Matrix2D.cs` documents the column-vector transform convention (ARCHITECTURE §5.8).
+Follow `Primitives/Point2D.cs` (8-byte, by value), `Shapes/Circle2D.cs` (12-byte shape, by value), or `Shapes/Rectangle2D.cs` (16-byte shape, passed `in`) as the template. Shapes implement `IShape2D`; rotated shapes follow `Shapes/OrientedRectangle2D.cs` (unit `AxisX`, `ToLocal`/`FromLocal`), and span-backed shapes follow `Shapes/PolygonView2D.cs` (a `readonly ref struct` that implements `IShape2D`; generic code adds `allows ref struct`). Curves implement `ICurve2D` and follow `Curves/CubicBezier2D.cs`; reuse `CurveMath` for arc length and tangents. Keep constant tables in `const` fields, not span-literal properties (ARCHITECTURE §5.7). `Primitives/Matrix2D.cs` documents the column-vector transform convention (ARCHITECTURE §5.8).
 
 ```csharp
 namespace Euclid2D.Core;

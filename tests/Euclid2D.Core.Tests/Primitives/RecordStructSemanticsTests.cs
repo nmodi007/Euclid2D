@@ -94,6 +94,9 @@ public class RecordStructSemanticsTests
         Assert.Equal(24, Unsafe.SizeOf<Ellipse2D>());
         Assert.Equal(24, Unsafe.SizeOf<Triangle2D>());
         Assert.Equal(20, Unsafe.SizeOf<Capsule2D>());
+        Assert.Equal(20, Unsafe.SizeOf<Arc2D>());
+        Assert.Equal(24, Unsafe.SizeOf<QuadraticBezier2D>());
+        Assert.Equal(32, Unsafe.SizeOf<CubicBezier2D>());
     }
 
     [Fact]
