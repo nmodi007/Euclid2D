@@ -16,7 +16,7 @@ namespace Euclid2D.Samples.Desktop;
 /// </remarks>
 internal sealed class SampleContext
 {
-    private readonly SkiaViewport _viewport;
+    private SkiaViewport _viewport;
 
     public SampleContext(SKCanvas canvas, in SkiaViewport viewport, Palette palette)
     {
@@ -26,13 +26,48 @@ internal sealed class SampleContext
     }
 
     /// <summary>The canvas, in world coordinates.</summary>
-    public SKCanvas Canvas { get; }
+    public SKCanvas Canvas { get; private set; }
 
     /// <summary>The viewport the world scope was pushed for.</summary>
     public SkiaViewport Viewport => _viewport;
 
     /// <summary>The shared paints and fonts.</summary>
     public Palette Palette { get; }
+
+    /// <summary>
+    /// Points the context at another canvas and viewport (for example, the next animation frame or
+    /// a keyframe cell), so one context and its palette are reused instead of recreated.
+    /// </summary>
+    public void Retarget(SKCanvas canvas, in SkiaViewport viewport)
+    {
+        Canvas = canvas;
+        _viewport = viewport;
+    }
+
+    /// <summary>
+    /// Resets and returns the shared path builder; append geometry with <see cref="SkiaPaths"/>,
+    /// then call <see cref="DrawBuiltPath"/>. Avoids capturing lambdas in per-frame code.
+    /// </summary>
+    public SKPathBuilder BeginPath()
+    {
+        Palette.PathBuilder.Reset();
+        return Palette.PathBuilder;
+    }
+
+    /// <summary>Fills and/or strokes the geometry appended since <see cref="BeginPath"/>.</summary>
+    public void DrawBuiltPath(SKColor? fill, SKColor? stroke, float width = 2f, bool dashed = false)
+    {
+        using SKPath path = Palette.PathBuilder.Detach();
+        if (fill is SKColor f)
+        {
+            SkiaDraw.DrawWorldPath(Canvas, _viewport, path, Palette.ScratchPath, PrepareFill(f));
+        }
+
+        if (stroke is SKColor s)
+        {
+            SkiaDraw.DrawWorldPath(Canvas, _viewport, path, Palette.ScratchPath, PrepareStroke(s, width, dashed));
+        }
+    }
 
     /// <summary>Draws a filled point marker, optionally with a label beside it.</summary>
     public void Point(Point2D p, SKColor color, string? label = null, float dx = 9f, float dy = 7f, float radius = 5f)

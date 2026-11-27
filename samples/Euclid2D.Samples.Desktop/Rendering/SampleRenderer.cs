@@ -26,14 +26,7 @@ internal static class SampleRenderer
         SKCanvas canvas = surface.Canvas;
         canvas.Clear(Palette.Background);
 
-        // Fit the sample's world bounds into the canvas below the header. The viewport covers the
-        // whole canvas, so shift its center up by half the header (in world units) to leave the
-        // top strip free.
-        SkiaViewport fitted = SkiaViewport.FromWorldBounds(
-            Width, Height - HeaderPixels, sample.WorldMin, sample.WorldMax, PaddingPixels);
-        float headerWorld = 0.5f * HeaderPixels / fitted.PixelsPerUnit;
-        var viewport = new SkiaViewport(
-            Width, Height, fitted.PixelsPerUnit, fitted.Center + new Vector2D(0f, headerWorld));
+        SkiaViewport viewport = FitViewport(new Rectangle2D(sample.WorldMin, sample.WorldMax));
 
         using (var palette = new Palette())
         {
@@ -44,13 +37,7 @@ internal static class SampleRenderer
                 sample.Draw(ctx);
             }
 
-            // Back in pixel space: draw the header over a solid strip.
-            palette.Fill.Color = Palette.Background;
-            canvas.DrawRect(0f, 0f, Width, HeaderPixels, palette.Fill);
-            palette.Text.Color = Palette.Ink;
-            canvas.DrawText(sample.Title, 20f, 30f, SKTextAlign.Left, palette.TitleFont, palette.Text);
-            palette.Text.Color = Palette.Muted;
-            canvas.DrawText(sample.Caption, 20f, 53f, SKTextAlign.Left, palette.CaptionFont, palette.Text);
+            DrawHeader(canvas, palette, sample.Title, sample.Caption);
         }
 
         string path = Path.Combine(outputDir, sample.Name + ".png");
@@ -58,9 +45,30 @@ internal static class SampleRenderer
         return path;
     }
 
-    // One grid line per world unit across the visible area, the axes on top, and a number at
-    // each unit along both axes.
-    private static void DrawGridAndAxes(SampleContext ctx)
+    /// <summary>
+    /// Fits world <paramref name="bounds"/> into the canvas below the header strip. The viewport
+    /// covers the whole canvas, so its center is shifted up by half the header (in world units).
+    /// </summary>
+    public static SkiaViewport FitViewport(in Rectangle2D bounds)
+    {
+        SkiaViewport fitted = SkiaViewport.FromWorldBounds(Width, Height - HeaderPixels, bounds, PaddingPixels);
+        float headerWorld = 0.5f * HeaderPixels / fitted.PixelsPerUnit;
+        return new SkiaViewport(Width, Height, fitted.PixelsPerUnit, fitted.Center + new Vector2D(0f, headerWorld));
+    }
+
+    /// <summary>Draws the title and caption over a solid strip at the top, in canvas pixels.</summary>
+    public static void DrawHeader(SKCanvas canvas, Palette palette, string title, string caption)
+    {
+        palette.Fill.Color = Palette.Background;
+        canvas.DrawRect(0f, 0f, Width, HeaderPixels, palette.Fill);
+        palette.Text.Color = Palette.Ink;
+        canvas.DrawText(title, 20f, 30f, SKTextAlign.Left, palette.TitleFont, palette.Text);
+        palette.Text.Color = Palette.Muted;
+        canvas.DrawText(caption, 20f, 53f, SKTextAlign.Left, palette.CaptionFont, palette.Text);
+    }
+
+    /// <summary>One grid line per world unit across the visible area, the axes on top, and unit numbers.</summary>
+    public static void DrawGridAndAxes(SampleContext ctx)
     {
         SkiaViewport vp = ctx.Viewport;
         Point2D min = vp.VisibleMin;
