@@ -1,7 +1,7 @@
 # CLAUDE.md — Euclid2D.Core
 
 ## Purpose & Scope
-`Euclid2D.Core` is a high-performance, zero-allocation, thread-safe 2D computational geometry and math library in pure C#. It targets rendering pipelines (including SkiaSharp), physics simulations, collision detection, and game engines (including Unity 7).
+`Euclid2D.Core` is a high-performance, zero-allocation, thread-safe 2D computational geometry and math library in pure C#. Its primary consumer is SkiaSharp rendering (through `Euclid2D.SkiaSharp`), used by the PhysicsLessons site (git submodule at `external/Euclid2D`). It also serves physics simulations and collision detection. A game engine host (Unity 7) is an optional future consumer: the engine-free rules below keep it possible, but nothing is built for it now.
 
 ## Non-Negotiable Constraints
 1. **C# 14.0 on .NET 10 (`<LangVersion>14.0</LangVersion>`, `<TargetFramework>net10.0</TargetFramework>`)**:

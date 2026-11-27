@@ -3,7 +3,7 @@
 
 ### 1. Project Overview & Goals
 * **Purpose:** A high-performance, zero-allocation, thread-safe 2D geometry and mathematics library written exclusively in pure C#.
-* **Target Domains:** 2D rendering/drawing pipelines (including **SkiaSharp** canvas/path/geometry workflows), physics simulations, spatial partitioning, collision detection, Manim-style animation timelines and scene layout (parametric curves, easing, affine transforms), and game engines (specifically targeting **Unity 7** on CoreCLR).
+* **Target Domains:** 2D rendering/drawing pipelines (including **SkiaSharp** canvas/path/geometry workflows), physics simulations, spatial partitioning, collision detection, Manim-style animation timelines and scene layout (parametric curves, easing, affine transforms), and, optionally in the future, game engines (**Unity 7** on CoreCLR). SkiaSharp is the primary consumer today.
 * **Constraints:**
     * **Language Version & Target Framework:** **C# 14.0** (`<LangVersion>14.0</LangVersion>`) on **.NET 10** (`net10.0`), set once in the root `Directory.Build.props`.
     * **Dependencies:** Zero third-party or external dependencies. Relies strictly on standard .NET Base Class Library (BCL) primitives (`System`, `System.Numerics`, `System.Runtime.CompilerServices`, `System.Runtime.InteropServices`).

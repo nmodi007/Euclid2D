@@ -1,6 +1,6 @@
 # Unity 7 and SkiaSharp Integration
 
-This document describes how **Euclid2D.Core** is consumed by Unity 7 and by SkiaSharp, and what each adapter is responsible for. The coordinate, angle, winding, and tolerance rules referenced here are defined in [COORDINATE-AND-WINDING-CONVENTIONS.md](COORDINATE-AND-WINDING-CONVENTIONS.md).
+This document describes how **Euclid2D.Core** is consumed by Unity 7 and by SkiaSharp, and what each adapter is responsible for. **SkiaSharp is the primary, actively used adapter** (section 4); the PhysicsLessons site consumes it. **The Unity 7 adapter (section 3) is an optional future design**: nothing is built for it now, and it stays possible because Core never references an engine. The coordinate, angle, winding, and tolerance rules referenced here are defined in [COORDINATE-AND-WINDING-CONVENTIONS.md](COORDINATE-AND-WINDING-CONVENTIONS.md).
 
 ## 1. Principles
 

@@ -1,7 +1,7 @@
 # ARCHITECTURE.md — Euclid2D Architecture
 
 ## 1. Architectural Vision
-Euclid2D follows a **layered, zero-allocation, data-oriented value-type architecture** designed for deterministic 2D math, simulation, and rendering across environments such as Unity 7 (CoreCLR, `net10.0` / C# 14) and SkiaSharp.
+Euclid2D follows a **layered, zero-allocation, data-oriented value-type architecture** designed for deterministic 2D math, simulation, and rendering. SkiaSharp is the primary rendering target (the PhysicsLessons site consumes Core and the SkiaSharp adapter). Unity 7 (CoreCLR, `net10.0` / C# 14) is an optional future host that the engine-free design keeps possible.
 
 ## 2. Layered Dependency Model
 ```text
