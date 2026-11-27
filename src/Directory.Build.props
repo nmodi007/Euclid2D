@@ -1,5 +1,5 @@
 <Project>
-  <!-- Inherit the repository-wide settings (C# 9.0, deterministic builds). -->
+  <!-- Inherit the repository-wide settings (net10.0, C# 14.0, deterministic builds). -->
   <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
 
   <!--

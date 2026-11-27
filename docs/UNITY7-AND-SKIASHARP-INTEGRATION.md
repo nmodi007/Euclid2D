@@ -1,40 +1,36 @@
-# Unity 6 and SkiaSharp Integration
+# Unity 7 and SkiaSharp Integration
 
-This document describes how **Euclid2D.Core** is consumed by Unity 6 and by SkiaSharp, and what each adapter is responsible for. The coordinate, angle, winding, and tolerance rules referenced here are defined in [COORDINATE-AND-WINDING-CONVENTIONS.md](COORDINATE-AND-WINDING-CONVENTIONS.md).
+This document describes how **Euclid2D.Core** is consumed by Unity 7 and by SkiaSharp, and what each adapter is responsible for. The coordinate, angle, winding, and tolerance rules referenced here are defined in [COORDINATE-AND-WINDING-CONVENTIONS.md](COORDINATE-AND-WINDING-CONVENTIONS.md).
 
 ## 1. Principles
 
 - **Core is renderer-agnostic.** It holds pure mathematical types and algorithms. It never references `UnityEngine`, `SkiaSharp`, or any other rendering library.
 - **Adapters convert at the boundary.** Each adapter maps Core values to its target's types and conventions. Conversion logic lives only in the adapter, never in Core and never scattered through application code.
-- **Dependencies point inward.** Adapters depend on Core; Core depends on nothing beyond the .NET Standard 2.1 base library.
+- **Dependencies point inward.** Adapters depend on Core; Core depends on nothing beyond the .NET 10 base class library.
 
 ```
-            Euclid2D.Core  (netstandard2.1, no dependencies)
+            Euclid2D.Core  (net10.0, no dependencies)
               ▲                         ▲
               │                         │
    Euclid2D.SkiaSharp            Unity adapter
-   (netstandard2.1 + SkiaSharp)  (Unity-side, UnityEngine)
+   (net10.0 + SkiaSharp)         (Unity-side, UnityEngine)
 ```
 
-## 2. Build targets and language constraints
+## 2. Build targets and language version
 
 | Project | Target | Notes |
 |---|---|---|
-| Euclid2D.Core | `netstandard2.1` | Consumed by Unity and SkiaSharp. |
-| Euclid2D.SkiaSharp | `netstandard2.1` | References Core and SkiaSharp 4.157.0 (pinned in `Directory.Packages.props`). |
-| Samples, tests, benchmarks | `net8.0` | Never shipped to Unity. |
+| Euclid2D.Core | `net10.0` | Consumed by Unity 7 and SkiaSharp. |
+| Euclid2D.SkiaSharp | `net10.0` | References Core and SkiaSharp 4.157.0 (pinned in `Directory.Packages.props`). |
+| Samples, tests, benchmarks | `net10.0` | Never shipped to Unity. |
 
-- **Language version is C# 9.0** (set in `Directory.Build.props`), because Unity 6 compiles with Roslyn at C# 9.0.
-- **.NET Standard 2.1** matches Unity 6's default API Compatibility Level, and Unity supports .NET Standard managed plug-ins under both of its profiles.
-- Core and SkiaSharp code must avoid the C# 9 features Unity 6 does not support, so the same source can be compiled inside Unity if ever needed:
-  - covariant return types
-  - module initializers
-  - suppressing the `localsinit` flag
-  - extensible calling conventions for unmanaged function pointers
-  - init-only setters (`init`) and records that rely on them. Euclid2D does not use them; immutable types are built through constructors.
+- **Target framework and language version** are set once in the root `Directory.Build.props`: `net10.0`, `LangVersion` 14.0, implicit usings and nullable reference types enabled, warnings as errors.
+- **Why .NET 10 / C# 14:** Unity 7 replaces Mono with CoreCLR, and Unity has announced .NET 10 and C# 14 as its scripting runtime and language level, alongside MSBuild-based builds and the standard .NET debugger. Euclid2D targets that baseline directly instead of the old `netstandard2.1` / C# 9 ceiling.
+- **Unity 7 alpha builds may lag.** The transition is staged: the first Unity 7.0 alphas ship the Mono-free CoreCLR editor but still expose the .NET Standard 2.1 API and C# 9, and Unity has not committed to a date for the .NET 10 / C# 14 switch. A `net10.0` assembly cannot be loaded by those builds, nor by Unity 6.x (Mono or the experimental CoreCLR player). Before importing `Euclid2D.Core.dll`, check the editor's scripting runtime and API Compatibility Level; if it is still .NET Standard 2.1, stay on the last `netstandard2.1` release of Euclid2D (commit `31155f9`).
+- **C# 14 features are allowed** (file-scoped namespaces, `readonly record struct`, primary constructors where no invariant can be bypassed, collection expressions, the `field` keyword, extended pattern matching). Value types are nominal `readonly record struct`s; see `ARCHITECTURE.md` §3 and §5.
 - Core uses `System.MathF` for `float` math, never `UnityEngine.Mathf`.
 
-## 3. Unity 6 adapter
+## 3. Unity 7 adapter
 
 ### Packaging (decided for now)
 
@@ -135,7 +131,7 @@ All types live in the namespace `Euclid2D.SkiaSharp`.
 | Type | Role |
 |---|---|
 | `SkiaConversions` | `Point2D` / `Vector2D` ↔ `SKPoint` extension methods. Components are copied unchanged (no y-flip), because the canvas transform does the flip. |
-| `SkiaViewport` | `readonly struct` (20 bytes, passed `in`): canvas size in pixels, zoom (`PixelsPerUnit`), and pan (`Center`, the world point at the canvas center). Produces `WorldToScreenMatrix` / `ScreenToWorldMatrix`, maps points and vectors both ways (`WorldToScreen`, `ScreenToWorld`), reports the visible world bounds (`VisibleMin` / `VisibleMax`), and clips lines, rays, and segments to the visible area (`TryClipToVisible`). `FromWorldBounds` fits a world rectangle into the canvas. |
+| `SkiaViewport` | `readonly record struct` (20 bytes, passed `in`): canvas size in pixels, zoom (`PixelsPerUnit`), and pan (`Center`, the world point at the canvas center). Produces `WorldToScreenMatrix` / `ScreenToWorldMatrix`, maps points and vectors both ways (`WorldToScreen`, `ScreenToWorld`), reports the visible world bounds (`VisibleMin` / `VisibleMax`), and clips lines, rays, and segments to the visible area (`TryClipToVisible`). `FromWorldBounds` fits a world rectangle into the canvas. |
 | `SkiaWorldScope` | `readonly ref struct` returned by `SkiaWorldScope.Push(canvas, viewport)`. Saves the canvas, concatenates the world transform onto whatever matrix is already there (such as a device-pixel-ratio scale), and restores to the saved count on `Dispose`. Used with `using`; allocates nothing. |
 | `SkiaDraw` | Static draw helpers, called inside a `SkiaWorldScope`: `DrawSegment`, `DrawLine` and `DrawRay` (clipped to the visible area), `DrawPoint` (circular marker), `DrawVector` (arrow), and `DrawTextUpright` (string and `SKTextBlob` overloads). |
 

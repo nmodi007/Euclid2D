@@ -1,12 +1,9 @@
-using System;
+namespace Euclid2D.Benchmarks;
 
-namespace Euclid2D.Benchmarks
+internal class Program
 {
-    internal class Program
+    private static void Main(string[] args)
     {
-        private static void Main(string[] args)
-        {
-            Console.WriteLine("Euclid2D Benchmarks");
-        }
+        Console.WriteLine("Euclid2D Benchmarks");
     }
 }

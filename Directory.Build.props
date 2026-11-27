@@ -1,6 +1,14 @@
 <Project>
+  <!--
+    Repository-wide settings for every project (libraries, tests, samples, benchmarks).
+    Euclid2D targets .NET 10 and C# 14, matching Unity 7's CoreCLR scripting runtime.
+  -->
   <PropertyGroup>
-    <LangVersion>9.0</LangVersion>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>14.0</LangVersion>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
     <Deterministic>true</Deterministic>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
 </Project>

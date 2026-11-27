@@ -4,11 +4,6 @@
     <ProjectReference Include="..\Euclid2D.Core\Euclid2D.Core.csproj" />
   </ItemGroup>
 
-  <PropertyGroup>
-    <TargetFramework>netstandard2.1</TargetFramework>
-    <Nullable>enable</Nullable>
-  </PropertyGroup>
-
   <ItemGroup>
     <PackageReference Include="SkiaSharp" />
   </ItemGroup>

@@ -1,10 +1,10 @@
 # Euclid2D
 
-**Euclid2D** is a high-performance, zero-allocation, thread-safe 2D computational geometry and mathematics library written in pure C# 9.0. It is designed for 2D rendering pipelines (including SkiaSharp), physics simulations, collision detection, and game engines such as Unity 6.
+**Euclid2D** is a high-performance, zero-allocation, thread-safe 2D computational geometry and mathematics library written in pure C# 14.0 on .NET 10. It is designed for 2D rendering pipelines (including SkiaSharp), physics simulations, collision detection, and game engines such as Unity 7 (CoreCLR).
 
 ## Key Characteristics
-- **C# 9.0 (`<LangVersion>9.0</LangVersion>`)**: Uses `readonly struct` value types with constructors, target-typed `new()`, and pattern matching without C# 10+ syntax.
-- **Zero External Dependencies in Core**: `Euclid2D.Core` targets `netstandard2.1` and relies solely on standard .NET Base Class Library (BCL) APIs.
+- **C# 14.0 on .NET 10 (`net10.0`, `<LangVersion>14.0</LangVersion>`)**: Immutable, validated `readonly record struct` value types (nominal, constructor-validated, custom hashing and formatting), file-scoped namespaces, collection expressions, and modern pattern matching.
+- **Zero External Dependencies in Core**: `Euclid2D.Core` targets `net10.0` and relies solely on standard .NET Base Class Library (BCL) APIs.
 - **Immutability & Thread Safety**: Immutable value types with no shared mutable static state, safe for concurrent simulation loops and multi-threaded job systems (such as Unity C# Job System).
 - **Zero Heap Allocations in Hot Paths**: Uses `[StructLayout(LayoutKind.Sequential)]`, `in` parameters for non-trivial structs, `[MethodImpl(MethodImplOptions.AggressiveInlining)]`, and `Span<T>` / `ReadOnlySpan<T>` buffers.
 - **Optional SkiaSharp Companion**: `Euclid2D.SkiaSharp` provides conversions and `SKCanvas` / `SKPath` helpers while keeping `Euclid2D.Core` dependency-free.
@@ -24,3 +24,6 @@ dotnet test Euclid2D.sln
 dotnet run --project samples/Euclid2D.Samples.Desktop -- ./output   # writes euclid2d-demo.png and .svg
 dotnet run -c Release --project benchmarks/Euclid2D.Benchmarks/Euclid2D.Benchmarks.csproj
 ```
+
+## Unity compatibility
+Euclid2D targets the .NET 10 / C# 14 scripting runtime that Unity 7 adopts with CoreCLR. Early Unity 7 alphas and Unity 6.x still use the .NET Standard 2.1 API and C# 9, and cannot load `net10.0` assemblies. See [docs/UNITY7-AND-SKIASHARP-INTEGRATION.md](docs/UNITY7-AND-SKIASHARP-INTEGRATION.md).

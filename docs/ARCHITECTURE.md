@@ -1,7 +1,7 @@
 # ARCHITECTURE.md — Euclid2D Architecture
 
 ## 1. Architectural Vision
-Euclid2D follows a **layered, zero-allocation, data-oriented value-type architecture** designed for deterministic 2D math, simulation, and rendering across environments such as Unity 6 (`netstandard2.1` / modern .NET) and SkiaSharp.
+Euclid2D follows a **layered, zero-allocation, data-oriented value-type architecture** designed for deterministic 2D math, simulation, and rendering across environments such as Unity 7 (CoreCLR, `net10.0` / C# 14) and SkiaSharp.
 
 ## 2. Layered Dependency Model
 ```text
@@ -14,10 +14,10 @@ Euclid2D.Core.Tests         Euclid2D.Core, Euclid2D.SkiaSharp
 Euclid2D.Samples.Desktop    Euclid2D.Core, Euclid2D.SkiaSharp
 Euclid2D.Benchmarks         Euclid2D.Core
 ```
-Dependencies point inward: nothing depends on the adapters except samples and tests, and Core depends on nothing. The Unity adapter lives in the Unity project, not in this solution (see `UNITY6-AND-SKIASHARP-INTEGRATION.md`).
+Dependencies point inward: nothing depends on the adapters except samples and tests, and Core depends on nothing. The Unity adapter lives in the Unity project, not in this solution (see `UNITY7-AND-SKIASHARP-INTEGRATION.md`).
 
 - **Core Layer (`Euclid2D.Core`)**: Self-contained math, primitives, shapes, intersections, and tessellation. Zero third-party dependencies.
-- **Interop Layer (`Euclid2D.SkiaSharp`)**: Translates core primitives to/from SkiaSharp types (`SKPoint`, `SKRect`, `SKMatrix`) and draws onto `SKCanvas` / `SKPath` while keeping `Euclid2D.Core` clean. It flips y with a canvas transform (`SkiaViewport` + `SkiaWorldScope`) and draws with pixel-sized strokes, markers, arrowheads, and upright text; see `UNITY6-AND-SKIASHARP-INTEGRATION.md` §4.
+- **Interop Layer (`Euclid2D.SkiaSharp`)**: Translates core primitives to/from SkiaSharp types (`SKPoint`, `SKRect`, `SKMatrix`) and draws onto `SKCanvas` / `SKPath` while keeping `Euclid2D.Core` clean. It flips y with a canvas transform (`SkiaViewport` + `SkiaWorldScope`) and draws with pixel-sized strokes, markers, arrowheads, and upright text; see `UNITY7-AND-SKIASHARP-INTEGRATION.md` §4.
 - **Unity Adapter (Unity project side)**: Converts Core types to and from Unity types, converts radians to degrees, and provides Inspector-editable mirror types. Not part of this solution.
 - **Samples (`Euclid2D.Samples.Desktop`)**: Desktop demonstrations using Core and the SkiaSharp adapter.
 - **Verification Layer (`Euclid2D.Core.Tests` & `Euclid2D.Benchmarks`)**: Validates mathematical accuracy, edge/degenerate cases, thread safety, and zero-allocation hot paths.
@@ -33,7 +33,9 @@ Dependencies point inward: nothing depends on the adapters except samples and te
 - **`Tessellation/`**: `Tessellation2D` span-writing curve discretization, polygon triangulation, and convex hull routines.
 
 ## 4. Key Design Trade-Offs
-- **`readonly struct` over `class` or `record struct`**: Guarantees stack/inline storage, immutability, and C# 9.0 compatibility (`record struct` requires C# 10+).
+- **`readonly record struct` over `class` or plain `readonly struct`**: Guarantees stack/inline storage and immutability, and the compiler generates `IEquatable<T>`, `Equals(object)`, `==`, and `!=` from the type's own `Equals(T)`, so equality cannot drift out of sync. Records add no fields, so the layout stays sequential and the sizes stay at 8 bytes (`Point2D`, `Vector2D`) and 16 bytes (`Line2D`, `Ray2D`, `LineSegment2D`).
+- **Nominal records, not positional**: A positional record (`record struct Point2D(float X, float Y)`) would generate an unvalidated public constructor and `init` accessors, and would force every other constructor to chain to it, which rules out the private unchecked constructor behind `CreateUnchecked`. Euclid2D records therefore declare get-only properties and explicit constructors; `with` expressions do not compile against them, so they cannot bypass validation.
+- **Generated `==` takes operands by value**: Records cannot declare their own `==`, so the 16-byte rule for `in` parameters (§5) does not apply to equality operators. Named methods still take large structs by `in`.
 - **Span-based APIs (`Span<T>` / `ReadOnlySpan<T>`)**: Avoids per-frame `List<T>` or `T[]` allocations during polygon queries, tessellation, and collision contact collection.
 - **Separate Companion Assembly for SkiaSharp**: Prevents forcing SkiaSharp onto simulation-only or Unity projects that do not need it.
 
@@ -51,9 +53,9 @@ Euclid2D uses a **hybrid validation policy**:
 ### 5.2 Equality & Hashing
 - **`==`, `!=`, and `Equals` are exact.** They compare components exactly, so `==`, `Equals`, and `GetHashCode` are always consistent and types work correctly as `Dictionary` keys and in `HashSet`s. This matches `System.Numerics.Vector2` and SkiaSharp's `SKPoint`.
 - **`ApproximatelyEquals` for computed values.** Every primitive and shape provides `ApproximatelyEquals(other)` using the default tolerance (1e-5f) and an overload taking a caller-supplied tolerance. Tolerance-based equality is never used for `==` or hashing, because it is not transitive and cannot be hashed consistently.
-- **Float edge cases follow .NET.** `Equals` follows `float.Equals` semantics (`NaN` equals `NaN`, keeping `Equals` reflexive); `==` follows IEEE semantics (`NaN != NaN`). `GetHashCode` combines component hashes with `System.HashCode`.
+- **Float edge cases follow .NET.** `Equals` follows `float.Equals` semantics (`NaN` equals `NaN`, keeping `Equals` reflexive); `==` and `!=` are generated by the record and call `Equals`, so they share its semantics (`NaN == NaN`, `-0 == +0`). This differs from IEEE `float ==`, which only matters for invalid values from unchecked arithmetic; public constructors reject `NaN`. `GetHashCode` combines component hashes with `System.HashCode`.
 - **Core algorithms use tolerance internally.** Intersection, containment, and collinearity tests apply the tolerance rules from `COORDINATE-AND-WINDING-CONVENTIONS.md`, so callers rarely compare computed points by hand.
-- **Documentation:** the XML doc on `==` states: "Exact comparison; use `ApproximatelyEquals` for computed values."
+- **Documentation:** the XML doc on `Equals(T)` states that the comparison is exact, points to `ApproximatelyEquals` for computed values, and notes that the generated `==`, `!=`, and `Equals(object)` delegate to it.
 
 ### 5.3 Variable-Length Outputs (Span Buffers)
 Methods that produce results write into a caller-supplied `Span<T>` rather than allocating. Two rules apply, depending on whether the result size varies.
@@ -145,6 +147,7 @@ These conventions were established while implementing `Point2D` and `Vector2D`. 
 - Every primitive and shape provides `IsValid` (all components finite), exact `Equals`/`==`/`GetHashCode`, `ApproximatelyEquals` (default and custom tolerance), and `ToString`.
 - Small value types provide `Deconstruct`.
 - `GetHashCode` passes each `float` through `Math2D.NormalizeForHash`, so -0/+0 and all NaNs hash consistently on every runtime, including Unity's.
+- `ToString` is always overridden with an invariant-culture format: `(x, y)` for points, `<x, y>` for vectors, `TypeName { Field = value, ... }` for composites (nested values use their own formats).
 - `Lerp` methods do not clamp `t`; values outside [0, 1] extrapolate.
 - Symmetric binary operations (`Vector2D.Dot`, `Vector2D.Cross`) are static; operations on one value are instance members.
 
