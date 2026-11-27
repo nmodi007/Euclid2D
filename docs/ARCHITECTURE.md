@@ -31,7 +31,7 @@ Dependencies point inward: nothing depends on the adapters except samples and te
 - **`Shapes/`**: Immutable value shapes (`Rectangle2D`, `OrientedRectangle2D`, `Circle2D`, `Ellipse2D`, `Triangle2D`, `Capsule2D`, and span-backed `PolygonView2D`), all implementing `IShape2D`, plus the `WindingOrder` enum.
 - **`Queries/`**: `Intersection2D` (a static partial class split into `Intersection2D.cs` for the shared algorithms, `.Circle.cs`, `.Polygon.cs`, `.Linear.cs`, and `.Raycast.cs`), the result types `Manifold2D`, `RaycastHit2D`, `SweepHit2D`, and `SegmentIntersection2D` (with `SegmentIntersectionKind`), and the swept collision (CCD) queries in `Intersection2D.Sweep.cs`. Bounding-volume factories live on the shapes (`Rectangle2D.FromPoints`, `Circle2D.FromPoints`).
 - **`Curves/`**: the `ICurve2D` contract, `Arc2D`, `QuadraticBezier2D`, `CubicBezier2D`, and span-backed `PathView2D` with `t` and arc-length evaluation, the Manim-style animation path model (see §5.9). Shared numerics live in the internal `CurveMath`.
-- **`Tessellation/`**: `Tessellation2D` span-writing curve discretization, polygon triangulation, and convex hull routines.
+- **`Tessellation/`**: `Tessellation2D` span-writing curve and outline sampling (by maximum chord error or by count), triangle fans, ear-clipping triangulation, and monotone-chain convex hulls (see §5.12).
 
 ## 4. Key Design Trade-Offs
 - **`readonly record struct` over `class` or plain `readonly struct`**: Guarantees stack/inline storage and immutability, and the compiler generates `IEquatable<T>`, `Equals(object)`, `==`, and `!=` from the type's own `Equals(T)`, so equality cannot drift out of sync. Records add no fields, so the layout stays sequential and the sizes stay at 8 bytes (`Point2D`, `Vector2D`) and 16 bytes (`Line2D`, `Ray2D`, `LineSegment2D`).
@@ -217,12 +217,18 @@ These conventions were established while implementing `Point2D` and `Vector2D`. 
 - **Contact semantics.** Time of first contact while approaching. Penetration beyond the tolerance at the start reports `Time = 0` with the manifold or closest-point normal. Touching at the start without approaching (resting contact sliding, or separating) reports no hit, so characters can slide along floors and walls; this is deliberately stricter than the closed-shape rule of `Intersects`.
 - **Results.** `SweepHit2D.Normal` points from the static shape toward the mover (for sliding: remove the velocity component along `−Normal`). `Point` is the contact at impact; for rectangle sweeps it is the middle of the touching region.
 - **Verification.** Random-motion tests check that shapes touch at the reported time, are separated just before it, and never penetrate along the path when no hit is reported.
+
+### 5.12 Tessellation (`Tessellation2D`)
+- **Error-driven sampling.** Callers state the maximum distance (`maxError`, length units) between the polyline and the true outline, and get the fewest evenly spaced samples that meet it: arcs use the sagitta bound `r(1 − cos(θ/2)) ≤ maxError` (ellipses with their larger radius, which bounds the chord error of evenly spaced parametric samples), and Béziers use `max|B″| / (8n²) ≤ maxError`. Counts are exact, so `Get…Count` sizes the buffer precisely; they are capped at `MaxSegmentCount`.
+- **Output conventions.** Closed outlines are counter-clockwise without a repeated first point, ready for `PolygonView2D` and `TryWriteTriangleFan`; open curves include both end points; triangles are counter-clockwise regardless of input winding.
+- **No scratch memory.** Ear clipping keeps its vertex ring packed at the end of the caller's index buffer and writes triangles from the front; the two regions never overlap before the final triangle, whose ring entries are read before it is written. The convex hull copies the input into the destination, heap-sorts it there, and builds the lower and upper chains in place, swapping popped points into a discarded region so the upper chain can use them. The BCL span sort is avoided because it boxes custom comparers.
+- **Robustness.** Triangulation drops collinear vertices and rejects zero-area or self-intersecting polygons by returning `false`; the hull reduces degenerate inputs to one or two points.
 ## 6. Roadmap
 Euclid2D.Core grows in increments, each shipped with full tests (validation, degenerate cases, `-0` hashing, invariant formatting, and 0-byte allocation checks):
 
 1. **Foundation (done):** `Math2D` scalar/angle/interpolation helpers, `Easing`, `Matrix2D`, `IShape2D`, `Rectangle2D`, `Circle2D`, `LineSegment2D.Bounds`, and SkiaSharp `SKRect` / `SKMatrix` conversions.
 2. **Remaining shapes (done):** `OrientedRectangle2D`, `Ellipse2D`, `Triangle2D` (with `WindingOrder`), `Capsule2D`, and span-backed `PolygonView2D`.
 3. **Curves and paths (done):** `Arc2D`, `QuadraticBezier2D`, `CubicBezier2D`, and `PathView2D` with `PointAt` / `TangentAt` / `NormalAt`, `Split`, `Bounds`, `Length`, and arc-length reparameterization (SRS §4.3).
-4. **Queries (done):** `Intersection2D` (static partial; one implementation per pair, both argument orders), `IntersectionResult2D` / `Manifold2D`, raycasts, closest-feature solvers, and bounding volumes (minimum enclosing circle).
+4. **Queries (done):** `Intersection2D` (static partial; one implementation per pair, both argument orders), the result types `Manifold2D`, `RaycastHit2D`, and `SegmentIntersection2D`, raycasts, closest-feature solvers, and bounding volumes (minimum enclosing circle).
 5. **Continuous collision (done):** swept `Circle2D` and `Rectangle2D`.
-6. **Tessellation:** `Tessellation2D` span writers for shape and curve sampling (`GetMax…Count` + `Try…`), ear-clipping triangulation, and monotone-chain convex hull.
+6. **Tessellation (done):** `Tessellation2D` span writers for shape and curve sampling (`Get…Count` + `Try…`), ear-clipping triangulation, and monotone-chain convex hull.

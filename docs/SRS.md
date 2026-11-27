@@ -136,10 +136,11 @@ Provide static, allocation-free boolean overlap tests (`Intersects`) and detaile
 * Semantics: the result is the first contact while the shapes move into each other; shapes already penetrating beyond the tolerance report `Time = 0`; shapes that only touch at the start and slide along or separate report no hit, so resting contact does not block motion.
 
 #### 5.3 Drawing & Tessellation Utilities (`Tessellation2D`)
-To support rendering pipelines without allocating intermediate arrays, provide `Span<Point2D>` writer methods:
-* **Curve & Shape Discretization:** Sample `Circle2D`, `Ellipse2D`, `Capsule2D`, `Arc2D`, `QuadraticBezier2D`, `CubicBezier2D`, and `PathView2D` into line segments or triangle fans written directly into a caller-supplied `Span<Point2D>` based on angular step or maximum chord error tolerance.
-* **Triangulation:** Ear-clipping triangulation for simple polygons into a caller-provided `Span<int>` index buffer.
-* **Convex Hull:** Monotone Chain (`O(n log n)`) convex hull generation writing vertices into an output `Span<Point2D>`.
+To support rendering pipelines without allocating intermediate arrays, `Tessellation2D` provides `Span<T>` writers, each with a `Get…Count` sizing method and a `Try…(…, Span<T> destination, out int written)` method:
+* **Curve & Shape Discretization:** `TrySampleCircle`, `TrySampleEllipse` (closed, counter-clockwise outlines), `TrySampleArc` (open), `TrySampleCapsule` (closed), `TrySampleBezier` (quadratic and cubic, open), and `TrySamplePath` (joints written once), each driven by a maximum chord error `maxError` in length units (sagitta bound for arcs, `max|B″| / (8n²)` for Béziers), plus point-count overloads for circles and ellipses and the angular helper `GetSegmentCount(radius, sweep, maxError)`. Generic `TrySampleCurve<T>` (uniform `t`) and `TrySampleCurveByLength<T>` (equal arc length) accept any `ICurve2D`. Segment counts are capped at `MaxSegmentCount` (65,536).
+* **Triangle Fans:** `GetTriangleFanIndexCount` + `TryWriteTriangleFan` for convex outlines.
+* **Triangulation:** Ear-clipping triangulation for simple polygons (convex or concave, either winding) into a caller-provided `Span<int>` index buffer (`GetTriangulationIndexCount` + `TryTriangulate`), emitting counter-clockwise triangles, dropping collinear vertices, and returning `false` for self-intersecting or zero-area input. It uses no extra memory: the working vertex ring lives in the unused tail of the index buffer.
+* **Convex Hull:** Monotone Chain (`O(n log n)`) convex hull (`GetMaxConvexHullCount` + `TryComputeConvexHull`) writing counter-clockwise vertices from the lowest-leftmost point into an output `Span<Point2D>`, excluding collinear and duplicate points, built in place in the destination (in-place heapsort; no extra memory).
 
 #### 5.4 Spatial Queries (Allocation-Free)
 * **Bounding Volume Generation:** `Rectangle2D.FromPoints` (tight AABB) and `Circle2D.FromPoints` (minimum enclosing circle, iterative Welzl's algorithm visiting points in a deterministic pseudo-random order, expected linear time) from a `ReadOnlySpan<Point2D>`.
