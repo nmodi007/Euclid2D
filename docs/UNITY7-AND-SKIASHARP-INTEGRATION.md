@@ -21,7 +21,7 @@ This document describes how **Euclid2D.Core** is consumed by Unity 7 and by Skia
 | Project | Target | Notes |
 |---|---|---|
 | Euclid2D.Core | `net10.0` | Consumed by Unity 7 and SkiaSharp. |
-| Euclid2D.SkiaSharp | `net10.0` | References Core and SkiaSharp 4.157.0 (pinned in `Directory.Packages.props`). |
+| Euclid2D.SkiaSharp | `net10.0` | References Core and SkiaSharp 4.159.0 (pinned in `Directory.Packages.props`). |
 | Samples, tests, benchmarks | `net10.0` | Never shipped to Unity. |
 
 - **Target framework and language version** are set once in the root `Directory.Build.props`: `net10.0`, `LangVersion` 14.0, implicit usings and nullable reference types enabled, warnings as errors.
